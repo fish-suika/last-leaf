@@ -3,38 +3,72 @@
 const CFG = {
   h: 1 / 120,            // 固定刻み（画面のコマ数に関係なく同じ動きにする）
   fieldW: 100, fieldH: 178,
-  seed: 20261219,        // 画面で遊ぶときの最初のシード（再開のたびに進める）
+  seed: 20261219,        // 検証で使う最初のシード（画面では毎回ランダム）
 
-  // ---- 1日 ----
+  // ---- 日・全体 ----
   dayLen: 12,            // 1日の長さ（秒）
+  dayCount: 7,           // 入院の日数
+  dayBreak: 1.0,         // 日替わりの短い演出（秒）。この間は風が弱く、ちぎれ度はたまらない
+  carryGrip: 0.4,       // 日をまたぐとき、握力を足す量（夜に少し休む）。握力そのものは持ち越す
+  carryTear: 0.31,        // 日をまたぐとき、ちぎれ度から引く量（ちぎれ度は少し残る）
   retryWait: 0.6,        // 結果が出てから、タップを受け付けるまで（秒。誤タップ防止）
-
-  // ---- 風（0〜1。1 が最大）----
-  // ベースの揺らぎ = baseMean + baseAmp × (0.6 sin + 0.4 sin)。ちぎれ度のしきい値より下に収める（弱い風は力を抜いていても平気）
-  baseMean: 0.2, baseAmp: 0.12,
-  baseW1: 0.9, baseW2: 2.3,
-  // 突風：予告（warnLead 秒前）→ 立ち上がり → 最大のまま → 収まる
-  warnLead: 1.0,         // 予告から突風が来るまで（秒）
-  gustFirstMin: 1.8, gustFirstMax: 2.1,   // 最初の突風の時刻（秒）
-  gustGapMin: 1.5, gustGapMax: 2.0,       // 突風の終わりから次の突風の始まりまで（秒）
-  gustRamp: 0.25,        // 立ち上がり（秒）
-  gustHoldMin: 0.8, gustHoldMax: 1.0,     // 最大の強さが続く長さ（秒）
-  gustDecay: 0.45,       // 収まるまで（秒）
-  gustPeakMin: 0.85, gustPeakMax: 1.0,    // 突風の強さ
   gustEndMargin: 0.4,    // 1日の終わりのこの秒数より前に、突風は終わらせる
 
+  // ---- 風（共通）----
+  baseW1: 0.9, baseW2: 2.3,   // ベースの揺らぎの速さ
+  gustRevHoldMul: 0.6,   // 逆向きの突風は短く（最大の強さが続く長さにかける）
+  gustRevPeakAdd: 0.1,   // 逆向きの突風は強く（1 を超えない）
+  gustRevRamp: 0.15,     // 逆向きの突風は立ち上がりも速い（秒）
+
   // ---- 握力（0〜1）----
-  gripDrain: 0.2,       // しがみつき中の減り（毎秒）
+  gripDrain: 0.2,        // しがみつき中の減り（毎秒）
   gripWindDrain: 0.12,   // 風の強さに比例して、さらに減る分（毎秒 × 風）
-  gripRecover: 0.4,     // 力を抜いているときの回復（毎秒）
+  gripRecover: 0.4,      // 力を抜いているときの回復（毎秒）
   exhaustTime: 3.5,      // 力尽き：しがみつけない時間（秒）
   exhaustReturn: 0.2,    // 力尽きから戻ったときの握力
 
   // ---- ちぎれ度（0〜1）----
   tearThreshold: 0.45,   // この風より強いと、力を抜いたまま受けたときにちぎれ度がたまる
-  tearRate: 0.75,         // しきい値を超えた分（0〜1 に直したもの）× この値 が毎秒たまる
+  tearRate: 0.75,        // しきい値を超えた分（0〜1 に直したもの）× この値 が毎秒たまる
   tearRecover: 0.07,     // 風が弱いときの戻り（毎秒）
 
   // ---- 見た目（描画だけで使う）----
   pressAttack: 26, pressRelease: 9,   // しがみつく／力を抜くときの縮みの速さ
+  skyLerp: 1.6,          // 空の色が変わる速さ（毎秒）
+
+  // ---- 日ごとの天気（1日目は Phase 1 の数値のまま。基準）----
+  // first = 最初の突風の時刻、gap = 突風の終わりから次の始まりまで、hold = 最大の強さが続く長さ、peak = 突風の強さ（すべて [最小, 最大]）
+  // drainMul / windDrainMul / recoverMul = 握力の減り・風による減り・回復にかける倍率
+  // reverseP = 逆向きの突風になる確率（予告のとき、木の傾き・落ち葉の向きで分かる）
+  // dark = 背景の暗さ、rain / snow = 雨粒・雪の量（見た目だけ）
+  days: [
+    { name: 'そよ風', sky: ['#cfc8b8', '#b4ad9f', '#8e897d'], dark: 0, rain: 0, snow: 0,
+      baseMean: 0.2, baseAmp: 0.12, warnLead: 1.0, ramp: 0.25, decay: 0.45,
+      first: [1.8, 2.1], gap: [1.5, 2.0], hold: [0.8, 1.0], peak: [0.85, 1.0],
+      drainMul: 1, windDrainMul: 1, recoverMul: 1, reverseP: 0 },
+    { name: '雨', sky: ['#aeb4b6', '#97a0a3', '#767f82'], dark: 0.1, rain: 70, snow: 0,
+      baseMean: 0.22, baseAmp: 0.12, warnLead: 1.0, ramp: 0.25, decay: 0.45,
+      first: [1.8, 2.1], gap: [1.5, 2.0], hold: [0.8, 1.0], peak: [0.85, 1.0],
+      drainMul: 1.35, windDrainMul: 1, recoverMul: 1, reverseP: 0 },
+    { name: '強風', sky: ['#c4b9a0', '#a99d86', '#857b69'], dark: 0.05, rain: 0, snow: 0,
+      baseMean: 0.26, baseAmp: 0.13, warnLead: 1.0, ramp: 0.22, decay: 0.45,
+      first: [1.7, 2.0], gap: [1.4, 1.9], hold: [0.9, 1.2], peak: [0.93, 1.0],
+      drainMul: 1, windDrainMul: 1.3, recoverMul: 1, reverseP: 0 },
+    { name: '冷え込み', sky: ['#b9c3cf', '#a1adbb', '#7f8a97'], dark: 0.12, rain: 0, snow: 0,
+      baseMean: 0.22, baseAmp: 0.12, warnLead: 1.0, ramp: 0.25, decay: 0.45,
+      first: [1.8, 2.1], gap: [1.5, 2.0], hold: [0.85, 1.1], peak: [0.9, 1.0],
+      drainMul: 1, windDrainMul: 1, recoverMul: 0.55, reverseP: 0 },
+    { name: '嵐の夜', sky: ['#4a5260', '#3a414d', '#2a2f38'], dark: 0.5, rain: 95, snow: 0,
+      baseMean: 0.25, baseAmp: 0.13, warnLead: 1.0, ramp: 0.22, decay: 0.4,
+      first: [1.6, 1.9], gap: [1.2, 1.7], hold: [0.8, 1.0], peak: [0.92, 1.0],
+      drainMul: 1.1, windDrainMul: 1, recoverMul: 1, reverseP: 0 },
+    { name: '木枯らし', sky: ['#b8a68f', '#a08e78', '#7a6c5a'], dark: 0.12, rain: 0, snow: 0,
+      baseMean: 0.23, baseAmp: 0.12, warnLead: 1.0, ramp: 0.25, decay: 0.45,
+      first: [1.8, 2.1], gap: [1.2, 1.7], hold: [0.9, 1.1], peak: [0.88, 1.0],
+      drainMul: 1.1, windDrainMul: 1, recoverMul: 1, reverseP: 0.5 },
+    { name: '初雪の朝', sky: ['#dfe3e8', '#cdd3da', '#aab1b9'], dark: 0, rain: 0, snow: 60,
+      baseMean: 0.26, baseAmp: 0.13, warnLead: 0.9, ramp: 0.22, decay: 0.4,
+      first: [1.7, 2.0], gap: [1.3, 1.8], hold: [0.9, 1.2], peak: [0.95, 1.0],
+      drainMul: 1.1, windDrainMul: 1.1, recoverMul: 0.8, reverseP: 0.3 },
+  ],
 };

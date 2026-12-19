@@ -1,7 +1,7 @@
 
 // ===== 操作・ループ・表示 =====
 const $ = id => document.getElementById(id);
-let last = 0, acc = 0, activePointer = null, keyDown = false, resShown = false;
+let dayKey = -1, last = 0, acc = 0, activePointer = null, keyDown = false, resShown = false;
 
 function bindUI() {
   // 画面のどこでも：押している間しがみつく。指ごとではなく最初の 1 本だけ見る
@@ -45,20 +45,30 @@ function handleEvents() {
   for (const e of ev) {
     if (e.type === 'press') { V.pulse = 1; V.pulseOk = e.ok; }
     else if (e.type === 'lose') startFly();
-    else if (e.type === 'begin') { V.fly = null; }
+    else if (e.type === 'begin' || e.type === 'day') { V.fly = null; }
   }
   ev.length = 0;
 }
 
 // 状態に合わせて、文字の表示を切り替える
 function updateHud() {
-  const m = Game.mode;
+  const m = Game.mode, d = Game.dayCfg();
   $('ready').classList.toggle('hide', m !== 'ready');
+  if (m === 'ready') V.fly = null;
+  // 日の表示：日替わりのあいだは出して、日が始まるとすぐ薄れる
+  const dayOp = m === 'between' ? 1 : (m === 'play' ? clamp(1 - Game.t / 0.9, 0, 1) : 0);
+  $('day').style.opacity = dayOp.toFixed(2);
+  if (dayOp > 0 && dayKey !== Game.day) {
+    dayKey = Game.day;
+    $('dayBig').textContent = (Game.day + 1) + '日目'; $('daySub').textContent = d.name;
+  }
   const over = m === 'win' || m === 'lose';
   const show = over && Game.overT > (m === 'lose' ? 1.3 : 0.6);
   if (show && !resShown) {
-    $('resBig').textContent = m === 'win' ? '1日目 耐えた' : '飛ばされた';
-    $('resSub').textContent = 'タップでもう一度';
+    const r = Game.result;
+    $('resBig').textContent = m === 'win' ? '退院の日' : '飛ばされた';
+    $('resMid').textContent = m === 'win' ? CFG.dayCount + '日間 耐えた' : (r.day + 1) + '日目 ' + r.weather + 'のとき';
+    $('resSub').textContent = 'タップでタイトルへ';
   }
   resShown = show;
   $('res').classList.toggle('on', show);

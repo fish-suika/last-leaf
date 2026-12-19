@@ -10,6 +10,7 @@ function mulberry32(a) {
   };
 }
 const smooth = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
+function lerpN(a, b, k) { return a + (b - a) * k; }
 
 // 突風の強さ（時刻 t）
 function gustEnv(g, t) {
@@ -23,70 +24,92 @@ function gustEnv(g, t) {
 }
 // 突風の予告の強さ 0〜1（予告が始まってから突風が最大でなくなるまで。収まるとゆっくり消える）
 function gustWarn(g, t) {
-  const a = g.t0 - CFG.warnLead;
+  const a = g.t0 - g.lead;
   if (t < a) return 0;
-  if (t < g.t0 + g.ramp + g.hold) return clamp((t - a) / (CFG.warnLead * 0.6), 0, 1);
+  if (t < g.t0 + g.ramp + g.hold) return clamp((t - a) / (g.lead * 0.6), 0, 1);
   return clamp(1 - (t - g.t0 - g.ramp - g.hold) / (g.decay + 0.6), 0, 1);
 }
 
 const Game = {
-  mode: 'ready',   // ready（タップで始まる）／play／win／lose
-  seed: CFG.seed, t: 0, grip: 1, tear: 0, exhaust: 0,
-  holding: false, wind: 0, warn: 0, base: 0, gusts: [], phase1: 0, phase2: 0,
+  mode: 'ready',   // ready（タイトル。タップで始まる）／play／between（日替わり）／win（7日耐えた）／lose
+  seed: CFG.seed, day: 0, startDay: 0,   // day は 0 始まり（0 = 1日目）。startDay は ?day=N のデバッグ用
+  t: 0, grip: 1, tear: 0, exhaust: 0, breakT: 0,   // t は「その日の」経過時間
+  holding: false, wind: 0, windDir: 1, warn: 0, warnDir: 1, base: 0, gusts: [], phase1: 0, phase2: 0,
   overT: 0,        // 結果が出てからの時間
   tries: 0, events: [], result: null, stats: null,
 
-  // 新しい 1 日（シードで突風の並びが決まる）
-  reset(seed) {
+  dayCfg() { return CFG.days[this.day]; },
+  // 新しい挑戦（シードで突風の並びが決まる）。day = 始める日（0 始まり）
+  reset(seed, day) {
     if (seed !== undefined) this.seed = seed;
-    const rnd = mulberry32(this.seed), C = CFG;
-    const rr = (a, b) => a + (b - a) * rnd();
+    if (day !== undefined) this.startDay = clamp(day | 0, 0, CFG.dayCount - 1);
+    this.day = this.startDay;
+    this.setupDay();
+    this.mode = 'ready'; this.grip = 1; this.tear = 0; this.exhaust = 0; this.breakT = 0;
+    this.holding = false; this.overT = 0; this.result = null; this.events.length = 0;
+    this.stats = { holdTime: 0, exhaustCount: 0, maxTear: 0 };
+  },
+  // その日の風（突風の並び・ベースの位相）を決める。1日目は従来どおり seed そのもので引く
+  setupDay() {
+    const C = CFG, d = this.dayCfg();
+    const rnd = mulberry32(this.seed + this.day * 7919), rr = (a, b) => a + (b - a) * rnd();
     this.phase1 = rr(0, 6.28); this.phase2 = rr(0, 6.28);
     this.gusts = [];
-    let t = rr(C.gustFirstMin, C.gustFirstMax);
+    let t = rr(d.first[0], d.first[1]);
     for (;;) {
-      const g = { t0: t, ramp: C.gustRamp, hold: rr(C.gustHoldMin, C.gustHoldMax), decay: C.gustDecay, peak: rr(C.gustPeakMin, C.gustPeakMax) };
+      const g = { t0: t, ramp: d.ramp, hold: rr(d.hold[0], d.hold[1]), decay: d.decay, peak: rr(d.peak[0], d.peak[1]), dir: 1, lead: d.warnLead };
+      if (d.reverseP > 0 && rnd() < d.reverseP) {   // 逆向き：短く、強く
+        g.dir = -1; g.hold *= C.gustRevHoldMul; g.peak = Math.min(1, g.peak + C.gustRevPeakAdd); g.ramp = C.gustRevRamp;
+      }
       const end = g.t0 + g.ramp + g.hold + g.decay;
       if (end > C.dayLen - C.gustEndMargin) break;
       this.gusts.push(g);
-      t = end + rr(C.gustGapMin, C.gustGapMax);
+      t = end + rr(d.gap[0], d.gap[1]);
     }
-    this.mode = 'ready'; this.t = 0; this.grip = 1; this.tear = 0; this.exhaust = 0;
-    this.holding = false; this.overT = 0; this.result = null; this.events.length = 0;
-    this.stats = { holdTime: 0, exhaustCount: 0, maxTear: 0 };
-    this.wind = this.baseAt(0); this.base = this.wind; this.warn = 0;
+    this.t = 0; this.wind = this.baseAt(0); this.base = this.wind; this.windDir = 1; this.warn = 0; this.warnDir = 1;
   },
-  begin() { this.mode = 'play'; this.events.push({ type: 'begin' }); },
+  begin() { this.mode = 'play'; this.events.push({ type: 'begin', day: this.day }); },
   baseAt(t) {
-    const C = CFG;
-    return Math.max(0, C.baseMean + C.baseAmp * (0.6 * Math.sin(C.baseW1 * t + this.phase1) + 0.4 * Math.sin(C.baseW2 * t + this.phase2)));
+    const C = CFG, d = this.dayCfg();
+    return Math.max(0, d.baseMean + d.baseAmp * (0.6 * Math.sin(C.baseW1 * t + this.phase1) + 0.4 * Math.sin(C.baseW2 * t + this.phase2)));
   },
   // しがみつけているか（押している＆力尽きていない）
-  gripping() { return this.holding && this.exhaust <= 0 && this.mode === 'play'; },
+  gripping() { return this.holding && this.exhaust <= 0 && (this.mode === 'play' || this.mode === 'between'); },
 
   step(dt) {
-    const C = CFG;
+    const C = CFG, d = this.dayCfg();
     if (this.mode === 'win' || this.mode === 'lose') { this.overT += dt; return; }
-    if (this.mode !== 'play') {   // 始まる前は風だけ進める（時間は進めない）
+    if (this.mode === 'between') {   // 日替わり：風は弱く、握力は回復する（ちぎれ度はたまらない）
+      this.breakT += dt;
+      this.base = this.baseAt(0); this.wind = this.base; this.windDir = 1; this.warn = 0;
+      this.grip = Math.min(1, this.grip + C.gripRecover * dt);
+      if (this.breakT >= C.dayBreak) { this.mode = 'play'; this.breakT = 0; }
       return;
     }
+    if (this.mode !== 'play') return;   // 始まる前は時間を進めない
     this.t += dt;
     const t = this.t;
     // 風
-    let g = 0, w = 0;
-    for (const gu of this.gusts) { g = Math.max(g, gustEnv(gu, t)); w = Math.max(w, gustWarn(gu, t)); }
-    this.base = this.baseAt(t); this.wind = Math.max(this.base, g); this.warn = w;
+    let gmax = 0, gdir = 1, wmax = 0, wdir = 1;
+    for (const gu of this.gusts) {
+      const e = gustEnv(gu, t), ww = gustWarn(gu, t);
+      if (e > gmax) { gmax = e; gdir = gu.dir; }
+      if (ww > wmax) { wmax = ww; wdir = gu.dir; }
+    }
+    this.base = this.baseAt(t);
+    if (gmax > this.base) { this.wind = gmax; this.windDir = gdir; } else { this.wind = this.base; this.windDir = 1; }
+    this.warn = wmax; this.warnDir = wdir;
     // 握力
     if (this.exhaust > 0) {
       this.exhaust -= dt;
       this.grip = lerpN(0, C.exhaustReturn, 1 - Math.max(this.exhaust, 0) / C.exhaustTime);
       if (this.exhaust <= 0) { this.exhaust = 0; this.grip = C.exhaustReturn; this.events.push({ type: 'recover' }); }
     } else if (this.holding) {
-      this.grip -= (C.gripDrain + C.gripWindDrain * this.wind) * dt;
+      this.grip -= (C.gripDrain * d.drainMul + C.gripWindDrain * d.windDrainMul * this.wind) * dt;
       this.stats.holdTime += dt;
       if (this.grip <= 0) { this.grip = 0; this.exhaust = C.exhaustTime; this.stats.exhaustCount++; this.events.push({ type: 'exhaust' }); }
     } else {
-      this.grip = Math.min(1, this.grip + C.gripRecover * dt);
+      this.grip = Math.min(1, this.grip + C.gripRecover * d.recoverMul * dt);
     }
     // ちぎれ度
     if (this.wind > C.tearThreshold) {
@@ -97,11 +120,24 @@ const Game = {
     this.tear = clamp(this.tear, 0, 1);
     this.stats.maxTear = Math.max(this.stats.maxTear, this.tear);
     if (this.tear >= 1) { this.finish('lose'); return; }
-    if (t >= C.dayLen) this.finish('win');
+    if (t >= C.dayLen) this.endDay();
+  },
+  // 1日を耐えた：最後の日なら退院、そうでなければ日替わり
+  endDay() {
+    const C = CFG;
+    if (this.day >= C.dayCount - 1) { this.finish('win'); return; }
+    this.events.push({ type: 'dayEnd', day: this.day });
+    this.day++;
+    this.setupDay();
+    this.mode = 'between'; this.breakT = 0;
+    this.grip = Math.min(1, this.grip + C.carryGrip);                // 夜のあいだに少し休む
+    this.tear = Math.max(0, this.tear - C.carryTear);                // ちぎれ度も少しだけ戻る（残りは持ち越し）
+    if (this.exhaust > 0) { this.exhaust = 0; this.grip = Math.max(this.grip, C.exhaustReturn); }
+    this.events.push({ type: 'day', day: this.day });
   },
   finish(kind) {
     this.mode = kind; this.overT = 0; this.tries++;
-    this.result = { kind, t: this.t, grip: this.grip, tear: this.tear, seed: this.seed };
+    this.result = { kind, day: this.day, weather: this.dayCfg().name, t: this.t, grip: this.grip, tear: this.tear, seed: this.seed };
     this.events.push({ type: kind });
   },
 
@@ -111,8 +147,8 @@ const Game = {
     if (this.mode === 'ready') { this.begin(); this.holding = true; this.events.push({ type: 'press', ok: true }); return 'start'; }
     if (this.mode === 'win' || this.mode === 'lose') {
       if (!this.canRetry()) return 'wait';
-      this.reset(this.seed + 1); this.begin(); this.holding = true; this.events.push({ type: 'press', ok: true });
-      return 'retry';
+      this.reset(this.seed + 1);   // タイトルへ戻る（始める日は ?day= のまま）
+      return 'title';
     }
     if (this.holding) return 'none';
     this.holding = true;
@@ -122,5 +158,4 @@ const Game = {
   onUp() { if (!this.holding) return; this.holding = false; this.events.push({ type: 'release' }); },
   clearInput() { this.holding = false; },
 };
-function lerpN(a, b, k) { return a + (b - a) * k; }
-Game.reset(CFG.seed);
+Game.reset(CFG.seed, 0);

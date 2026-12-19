@@ -2,7 +2,8 @@
 // ===== 絵（仮の図形。コードで描く）=====
 function drawBackground(w) {
   const g = cx.createLinearGradient(0, 0, 0, H * DPR);
-  g.addColorStop(0, '#cfc8b8'); g.addColorStop(0.6, '#b4ad9f'); g.addColorStop(1, '#8e897d');
+  const sk = V.sky || CFG.days[0].sky;
+  g.addColorStop(0, sk[0]); g.addColorStop(0.6, sk[1]); g.addColorStop(1, sk[2]);
   cx.fillStyle = g; cx.fillRect(0, 0, W * DPR, H * DPR);
 }
 
@@ -20,7 +21,8 @@ function drawFarTrees(w) {
   const g = Game, v = V.vt;
   // 地面
   cx.fillStyle = '#7f7a6e'; cx.fillRect(-60, 152, 220, 80);
-  const swayBase = Math.sin(v * 1.4) * 0.5 + w * 2.8;
+  // 木は風の向きに傾く。予告のあいだは、これから来る向きへ傾いて震える（木枯らしの日は向きが分かる）
+  const swayBase = Math.sin(v * 1.4) * 0.5 + V.sw * 2.8 + g.warn * g.warnDir * 2.4;
   const warnShake = g.warn * (Math.sin(v * 9) * 1.8 + Math.sin(v * 13.7 + 1) * 1.1);
   tree(5, 154, 44, swayBase + warnShake * 0.9, '#8a8478');
   tree(94, 154, 56, swayBase * 1.2 + warnShake * 1.1, '#857f72');
@@ -28,6 +30,27 @@ function drawFarTrees(w) {
   tree(104, 156, 48, swayBase + warnShake, '#6f6a5f');
 }
 
+// 暗い天気（嵐の夜など）：背景だけ暗くして、枝と葉は暗くしない
+function drawDark() {
+  if (V.dark < 0.01) return;
+  cx.save(); cx.setTransform(1, 0, 0, 1, 0, 0);
+  cx.fillStyle = 'rgba(14,18,32,' + V.dark + ')'; cx.fillRect(0, 0, W * DPR, H * DPR);
+  cx.restore();
+}
+// 雨・雪
+function drawWeather() {
+  if (V.rain.length) {
+    cx.save(); cx.strokeStyle = 'rgba(225,235,242,0.38)'; cx.lineWidth = 0.35; cx.lineCap = 'round';
+    cx.beginPath();
+    for (const r of V.rain) { cx.moveTo(r.x, r.y); cx.lineTo(r.x - 0.25 * r.l - V.sw * 0.7 * r.l, r.y - r.l); }
+    cx.stroke(); cx.restore();
+  }
+  if (V.snow.length) {
+    cx.save(); cx.fillStyle = 'rgba(255,255,255,0.88)';
+    for (const s of V.snow) { cx.beginPath(); cx.arc(s.x, s.y, s.r, 0, 6.283); cx.fill(); }
+    cx.restore();
+  }
+}
 function drawBranch() {
   cx.save();
   cx.strokeStyle = '#4f4034'; cx.lineCap = 'round';
@@ -111,7 +134,7 @@ function drawParts() {
 }
 function drawStreaks() {
   cx.save(); cx.lineCap = 'round'; cx.lineWidth = 0.5;
-  for (const s of V.streaks) { cx.strokeStyle = 'rgba(255,255,255,' + s.a + ')'; cx.beginPath(); cx.moveTo(s.x - s.l, s.y); cx.lineTo(s.x, s.y); cx.stroke(); }
+  for (const s of V.streaks) { cx.strokeStyle = 'rgba(255,255,255,' + s.a + ')'; cx.beginPath(); cx.moveTo(s.x - s.dir * s.l, s.y); cx.lineTo(s.x, s.y); cx.stroke(); }
   cx.restore();
 }
 
@@ -131,7 +154,7 @@ function drawGauges() {
   bar(62, 'ちぎれ', g.tear, '#a8452e', 0.8);
   // 1日の進み（上に細い線）
   cx.globalAlpha = 0.4; cx.fillStyle = '#4a4036'; cx.textAlign = 'left';
-  cx.font = '3.6px ' + FONT; cx.fillText('1日目', 8, 8.5);
+  cx.font = '3.6px ' + FONT; cx.fillText((g.day + 1) + '日目', 8, 8.5);
   cx.fillStyle = 'rgba(60,50,40,0.18)'; cx.fillRect(8, 11, 84, 0.6);
   cx.fillStyle = 'rgba(60,50,40,0.55)'; cx.fillRect(8, 11, 84 * clamp(g.t / CFG.dayLen, 0, 1), 0.6);
   cx.restore();

@@ -28,10 +28,16 @@ body{display:flex;align-items:safe center;justify-content:safe center}
 #ready .t2{margin-top:3cqw;font-size:4.2cqw;color:#6b5f52;white-space:nowrap;animation:soft 2.4s ease-in-out infinite}
 @keyframes soft{50%{opacity:.35}}
 
+/* 日替わりの表示（静かに出て、日が始まると薄れる） */
+#day{position:absolute;left:0;right:0;top:104cqw;text-align:center;opacity:0}
+#day .big{display:block;font-size:9cqw;font-weight:bold;letter-spacing:1cqw;color:#4a4036;white-space:nowrap}
+#day .sub{display:block;margin-top:2.4cqw;font-size:4.6cqw;color:#6b5f52;white-space:nowrap}
+
 /* 結果（静かに出る） */
 #res{position:absolute;left:0;right:0;top:104cqw;text-align:center;opacity:0;transition:opacity .9s}
 #res.on{opacity:1}
 #res .big{display:block;font-size:9cqw;font-weight:bold;letter-spacing:1cqw;color:#4a4036;white-space:nowrap}
+#res .mid{display:block;margin-top:3cqw;font-size:5cqw;color:#5a4e41;white-space:nowrap}
 #res .sub{display:block;margin-top:3cqw;font-size:4.2cqw;color:#6b5f52;white-space:nowrap}
 #res.on .sub{animation:soft 2.4s ease-in-out infinite}
 </style>
@@ -40,7 +46,8 @@ body{display:flex;align-items:safe center;justify-content:safe center}
 <canvas id="cv"></canvas>
 <div id="stage">
   <div id="ready"><div class="t1">最後の一葉</div><div class="t2">タップではじめる</div></div>
-  <div id="res"><span class="big" id="resBig"></span><span class="sub" id="resSub"></span></div>
+  <div id="day"><span class="big" id="dayBig"></span><span class="sub" id="daySub"></span></div>
+  <div id="res"><span class="big" id="resBig"></span><span class="mid" id="resMid"></span><span class="sub" id="resSub"></span></div>
 </div>
 <script>
 
@@ -48,40 +55,74 @@ body{display:flex;align-items:safe center;justify-content:safe center}
 const CFG = {
   h: 1 / 120,            // 固定刻み（画面のコマ数に関係なく同じ動きにする）
   fieldW: 100, fieldH: 178,
-  seed: 20261219,        // 画面で遊ぶときの最初のシード（再開のたびに進める）
+  seed: 20261219,        // 検証で使う最初のシード（画面では毎回ランダム）
 
-  // ---- 1日 ----
+  // ---- 日・全体 ----
   dayLen: 12,            // 1日の長さ（秒）
+  dayCount: 7,           // 入院の日数
+  dayBreak: 1.0,         // 日替わりの短い演出（秒）。この間は風が弱く、ちぎれ度はたまらない
+  carryGrip: 0.4,       // 日をまたぐとき、握力を足す量（夜に少し休む）。握力そのものは持ち越す
+  carryTear: 0.31,        // 日をまたぐとき、ちぎれ度から引く量（ちぎれ度は少し残る）
   retryWait: 0.6,        // 結果が出てから、タップを受け付けるまで（秒。誤タップ防止）
-
-  // ---- 風（0〜1。1 が最大）----
-  // ベースの揺らぎ = baseMean + baseAmp × (0.6 sin + 0.4 sin)。ちぎれ度のしきい値より下に収める（弱い風は力を抜いていても平気）
-  baseMean: 0.2, baseAmp: 0.12,
-  baseW1: 0.9, baseW2: 2.3,
-  // 突風：予告（warnLead 秒前）→ 立ち上がり → 最大のまま → 収まる
-  warnLead: 1.0,         // 予告から突風が来るまで（秒）
-  gustFirstMin: 1.8, gustFirstMax: 2.1,   // 最初の突風の時刻（秒）
-  gustGapMin: 1.5, gustGapMax: 2.0,       // 突風の終わりから次の突風の始まりまで（秒）
-  gustRamp: 0.25,        // 立ち上がり（秒）
-  gustHoldMin: 0.8, gustHoldMax: 1.0,     // 最大の強さが続く長さ（秒）
-  gustDecay: 0.45,       // 収まるまで（秒）
-  gustPeakMin: 0.85, gustPeakMax: 1.0,    // 突風の強さ
   gustEndMargin: 0.4,    // 1日の終わりのこの秒数より前に、突風は終わらせる
 
+  // ---- 風（共通）----
+  baseW1: 0.9, baseW2: 2.3,   // ベースの揺らぎの速さ
+  gustRevHoldMul: 0.6,   // 逆向きの突風は短く（最大の強さが続く長さにかける）
+  gustRevPeakAdd: 0.1,   // 逆向きの突風は強く（1 を超えない）
+  gustRevRamp: 0.15,     // 逆向きの突風は立ち上がりも速い（秒）
+
   // ---- 握力（0〜1）----
-  gripDrain: 0.2,       // しがみつき中の減り（毎秒）
+  gripDrain: 0.2,        // しがみつき中の減り（毎秒）
   gripWindDrain: 0.12,   // 風の強さに比例して、さらに減る分（毎秒 × 風）
-  gripRecover: 0.4,     // 力を抜いているときの回復（毎秒）
+  gripRecover: 0.4,      // 力を抜いているときの回復（毎秒）
   exhaustTime: 3.5,      // 力尽き：しがみつけない時間（秒）
   exhaustReturn: 0.2,    // 力尽きから戻ったときの握力
 
   // ---- ちぎれ度（0〜1）----
   tearThreshold: 0.45,   // この風より強いと、力を抜いたまま受けたときにちぎれ度がたまる
-  tearRate: 0.75,         // しきい値を超えた分（0〜1 に直したもの）× この値 が毎秒たまる
+  tearRate: 0.75,        // しきい値を超えた分（0〜1 に直したもの）× この値 が毎秒たまる
   tearRecover: 0.07,     // 風が弱いときの戻り（毎秒）
 
   // ---- 見た目（描画だけで使う）----
   pressAttack: 26, pressRelease: 9,   // しがみつく／力を抜くときの縮みの速さ
+  skyLerp: 1.6,          // 空の色が変わる速さ（毎秒）
+
+  // ---- 日ごとの天気（1日目は Phase 1 の数値のまま。基準）----
+  // first = 最初の突風の時刻、gap = 突風の終わりから次の始まりまで、hold = 最大の強さが続く長さ、peak = 突風の強さ（すべて [最小, 最大]）
+  // drainMul / windDrainMul / recoverMul = 握力の減り・風による減り・回復にかける倍率
+  // reverseP = 逆向きの突風になる確率（予告のとき、木の傾き・落ち葉の向きで分かる）
+  // dark = 背景の暗さ、rain / snow = 雨粒・雪の量（見た目だけ）
+  days: [
+    { name: 'そよ風', sky: ['#cfc8b8', '#b4ad9f', '#8e897d'], dark: 0, rain: 0, snow: 0,
+      baseMean: 0.2, baseAmp: 0.12, warnLead: 1.0, ramp: 0.25, decay: 0.45,
+      first: [1.8, 2.1], gap: [1.5, 2.0], hold: [0.8, 1.0], peak: [0.85, 1.0],
+      drainMul: 1, windDrainMul: 1, recoverMul: 1, reverseP: 0 },
+    { name: '雨', sky: ['#aeb4b6', '#97a0a3', '#767f82'], dark: 0.1, rain: 70, snow: 0,
+      baseMean: 0.22, baseAmp: 0.12, warnLead: 1.0, ramp: 0.25, decay: 0.45,
+      first: [1.8, 2.1], gap: [1.5, 2.0], hold: [0.8, 1.0], peak: [0.85, 1.0],
+      drainMul: 1.35, windDrainMul: 1, recoverMul: 1, reverseP: 0 },
+    { name: '強風', sky: ['#c4b9a0', '#a99d86', '#857b69'], dark: 0.05, rain: 0, snow: 0,
+      baseMean: 0.26, baseAmp: 0.13, warnLead: 1.0, ramp: 0.22, decay: 0.45,
+      first: [1.7, 2.0], gap: [1.4, 1.9], hold: [0.9, 1.2], peak: [0.93, 1.0],
+      drainMul: 1, windDrainMul: 1.3, recoverMul: 1, reverseP: 0 },
+    { name: '冷え込み', sky: ['#b9c3cf', '#a1adbb', '#7f8a97'], dark: 0.12, rain: 0, snow: 0,
+      baseMean: 0.22, baseAmp: 0.12, warnLead: 1.0, ramp: 0.25, decay: 0.45,
+      first: [1.8, 2.1], gap: [1.5, 2.0], hold: [0.85, 1.1], peak: [0.9, 1.0],
+      drainMul: 1, windDrainMul: 1, recoverMul: 0.55, reverseP: 0 },
+    { name: '嵐の夜', sky: ['#4a5260', '#3a414d', '#2a2f38'], dark: 0.5, rain: 95, snow: 0,
+      baseMean: 0.25, baseAmp: 0.13, warnLead: 1.0, ramp: 0.22, decay: 0.4,
+      first: [1.6, 1.9], gap: [1.2, 1.7], hold: [0.8, 1.0], peak: [0.92, 1.0],
+      drainMul: 1.1, windDrainMul: 1, recoverMul: 1, reverseP: 0 },
+    { name: '木枯らし', sky: ['#b8a68f', '#a08e78', '#7a6c5a'], dark: 0.12, rain: 0, snow: 0,
+      baseMean: 0.23, baseAmp: 0.12, warnLead: 1.0, ramp: 0.25, decay: 0.45,
+      first: [1.8, 2.1], gap: [1.2, 1.7], hold: [0.9, 1.1], peak: [0.88, 1.0],
+      drainMul: 1.1, windDrainMul: 1, recoverMul: 1, reverseP: 0.5 },
+    { name: '初雪の朝', sky: ['#dfe3e8', '#cdd3da', '#aab1b9'], dark: 0, rain: 0, snow: 60,
+      baseMean: 0.26, baseAmp: 0.13, warnLead: 0.9, ramp: 0.22, decay: 0.4,
+      first: [1.7, 2.0], gap: [1.3, 1.8], hold: [0.9, 1.2], peak: [0.95, 1.0],
+      drainMul: 1.1, windDrainMul: 1.1, recoverMul: 0.8, reverseP: 0.3 },
+  ],
 };
 
 // ===== ロジック（画面を使わない。固定刻み・シード付き乱数）=====
@@ -95,6 +136,7 @@ function mulberry32(a) {
   };
 }
 const smooth = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
+function lerpN(a, b, k) { return a + (b - a) * k; }
 
 // 突風の強さ（時刻 t）
 function gustEnv(g, t) {
@@ -108,70 +150,92 @@ function gustEnv(g, t) {
 }
 // 突風の予告の強さ 0〜1（予告が始まってから突風が最大でなくなるまで。収まるとゆっくり消える）
 function gustWarn(g, t) {
-  const a = g.t0 - CFG.warnLead;
+  const a = g.t0 - g.lead;
   if (t < a) return 0;
-  if (t < g.t0 + g.ramp + g.hold) return clamp((t - a) / (CFG.warnLead * 0.6), 0, 1);
+  if (t < g.t0 + g.ramp + g.hold) return clamp((t - a) / (g.lead * 0.6), 0, 1);
   return clamp(1 - (t - g.t0 - g.ramp - g.hold) / (g.decay + 0.6), 0, 1);
 }
 
 const Game = {
-  mode: 'ready',   // ready（タップで始まる）／play／win／lose
-  seed: CFG.seed, t: 0, grip: 1, tear: 0, exhaust: 0,
-  holding: false, wind: 0, warn: 0, base: 0, gusts: [], phase1: 0, phase2: 0,
+  mode: 'ready',   // ready（タイトル。タップで始まる）／play／between（日替わり）／win（7日耐えた）／lose
+  seed: CFG.seed, day: 0, startDay: 0,   // day は 0 始まり（0 = 1日目）。startDay は ?day=N のデバッグ用
+  t: 0, grip: 1, tear: 0, exhaust: 0, breakT: 0,   // t は「その日の」経過時間
+  holding: false, wind: 0, windDir: 1, warn: 0, warnDir: 1, base: 0, gusts: [], phase1: 0, phase2: 0,
   overT: 0,        // 結果が出てからの時間
   tries: 0, events: [], result: null, stats: null,
 
-  // 新しい 1 日（シードで突風の並びが決まる）
-  reset(seed) {
+  dayCfg() { return CFG.days[this.day]; },
+  // 新しい挑戦（シードで突風の並びが決まる）。day = 始める日（0 始まり）
+  reset(seed, day) {
     if (seed !== undefined) this.seed = seed;
-    const rnd = mulberry32(this.seed), C = CFG;
-    const rr = (a, b) => a + (b - a) * rnd();
+    if (day !== undefined) this.startDay = clamp(day | 0, 0, CFG.dayCount - 1);
+    this.day = this.startDay;
+    this.setupDay();
+    this.mode = 'ready'; this.grip = 1; this.tear = 0; this.exhaust = 0; this.breakT = 0;
+    this.holding = false; this.overT = 0; this.result = null; this.events.length = 0;
+    this.stats = { holdTime: 0, exhaustCount: 0, maxTear: 0 };
+  },
+  // その日の風（突風の並び・ベースの位相）を決める。1日目は従来どおり seed そのもので引く
+  setupDay() {
+    const C = CFG, d = this.dayCfg();
+    const rnd = mulberry32(this.seed + this.day * 7919), rr = (a, b) => a + (b - a) * rnd();
     this.phase1 = rr(0, 6.28); this.phase2 = rr(0, 6.28);
     this.gusts = [];
-    let t = rr(C.gustFirstMin, C.gustFirstMax);
+    let t = rr(d.first[0], d.first[1]);
     for (;;) {
-      const g = { t0: t, ramp: C.gustRamp, hold: rr(C.gustHoldMin, C.gustHoldMax), decay: C.gustDecay, peak: rr(C.gustPeakMin, C.gustPeakMax) };
+      const g = { t0: t, ramp: d.ramp, hold: rr(d.hold[0], d.hold[1]), decay: d.decay, peak: rr(d.peak[0], d.peak[1]), dir: 1, lead: d.warnLead };
+      if (d.reverseP > 0 && rnd() < d.reverseP) {   // 逆向き：短く、強く
+        g.dir = -1; g.hold *= C.gustRevHoldMul; g.peak = Math.min(1, g.peak + C.gustRevPeakAdd); g.ramp = C.gustRevRamp;
+      }
       const end = g.t0 + g.ramp + g.hold + g.decay;
       if (end > C.dayLen - C.gustEndMargin) break;
       this.gusts.push(g);
-      t = end + rr(C.gustGapMin, C.gustGapMax);
+      t = end + rr(d.gap[0], d.gap[1]);
     }
-    this.mode = 'ready'; this.t = 0; this.grip = 1; this.tear = 0; this.exhaust = 0;
-    this.holding = false; this.overT = 0; this.result = null; this.events.length = 0;
-    this.stats = { holdTime: 0, exhaustCount: 0, maxTear: 0 };
-    this.wind = this.baseAt(0); this.base = this.wind; this.warn = 0;
+    this.t = 0; this.wind = this.baseAt(0); this.base = this.wind; this.windDir = 1; this.warn = 0; this.warnDir = 1;
   },
-  begin() { this.mode = 'play'; this.events.push({ type: 'begin' }); },
+  begin() { this.mode = 'play'; this.events.push({ type: 'begin', day: this.day }); },
   baseAt(t) {
-    const C = CFG;
-    return Math.max(0, C.baseMean + C.baseAmp * (0.6 * Math.sin(C.baseW1 * t + this.phase1) + 0.4 * Math.sin(C.baseW2 * t + this.phase2)));
+    const C = CFG, d = this.dayCfg();
+    return Math.max(0, d.baseMean + d.baseAmp * (0.6 * Math.sin(C.baseW1 * t + this.phase1) + 0.4 * Math.sin(C.baseW2 * t + this.phase2)));
   },
   // しがみつけているか（押している＆力尽きていない）
-  gripping() { return this.holding && this.exhaust <= 0 && this.mode === 'play'; },
+  gripping() { return this.holding && this.exhaust <= 0 && (this.mode === 'play' || this.mode === 'between'); },
 
   step(dt) {
-    const C = CFG;
+    const C = CFG, d = this.dayCfg();
     if (this.mode === 'win' || this.mode === 'lose') { this.overT += dt; return; }
-    if (this.mode !== 'play') {   // 始まる前は風だけ進める（時間は進めない）
+    if (this.mode === 'between') {   // 日替わり：風は弱く、握力は回復する（ちぎれ度はたまらない）
+      this.breakT += dt;
+      this.base = this.baseAt(0); this.wind = this.base; this.windDir = 1; this.warn = 0;
+      this.grip = Math.min(1, this.grip + C.gripRecover * dt);
+      if (this.breakT >= C.dayBreak) { this.mode = 'play'; this.breakT = 0; }
       return;
     }
+    if (this.mode !== 'play') return;   // 始まる前は時間を進めない
     this.t += dt;
     const t = this.t;
     // 風
-    let g = 0, w = 0;
-    for (const gu of this.gusts) { g = Math.max(g, gustEnv(gu, t)); w = Math.max(w, gustWarn(gu, t)); }
-    this.base = this.baseAt(t); this.wind = Math.max(this.base, g); this.warn = w;
+    let gmax = 0, gdir = 1, wmax = 0, wdir = 1;
+    for (const gu of this.gusts) {
+      const e = gustEnv(gu, t), ww = gustWarn(gu, t);
+      if (e > gmax) { gmax = e; gdir = gu.dir; }
+      if (ww > wmax) { wmax = ww; wdir = gu.dir; }
+    }
+    this.base = this.baseAt(t);
+    if (gmax > this.base) { this.wind = gmax; this.windDir = gdir; } else { this.wind = this.base; this.windDir = 1; }
+    this.warn = wmax; this.warnDir = wdir;
     // 握力
     if (this.exhaust > 0) {
       this.exhaust -= dt;
       this.grip = lerpN(0, C.exhaustReturn, 1 - Math.max(this.exhaust, 0) / C.exhaustTime);
       if (this.exhaust <= 0) { this.exhaust = 0; this.grip = C.exhaustReturn; this.events.push({ type: 'recover' }); }
     } else if (this.holding) {
-      this.grip -= (C.gripDrain + C.gripWindDrain * this.wind) * dt;
+      this.grip -= (C.gripDrain * d.drainMul + C.gripWindDrain * d.windDrainMul * this.wind) * dt;
       this.stats.holdTime += dt;
       if (this.grip <= 0) { this.grip = 0; this.exhaust = C.exhaustTime; this.stats.exhaustCount++; this.events.push({ type: 'exhaust' }); }
     } else {
-      this.grip = Math.min(1, this.grip + C.gripRecover * dt);
+      this.grip = Math.min(1, this.grip + C.gripRecover * d.recoverMul * dt);
     }
     // ちぎれ度
     if (this.wind > C.tearThreshold) {
@@ -182,11 +246,24 @@ const Game = {
     this.tear = clamp(this.tear, 0, 1);
     this.stats.maxTear = Math.max(this.stats.maxTear, this.tear);
     if (this.tear >= 1) { this.finish('lose'); return; }
-    if (t >= C.dayLen) this.finish('win');
+    if (t >= C.dayLen) this.endDay();
+  },
+  // 1日を耐えた：最後の日なら退院、そうでなければ日替わり
+  endDay() {
+    const C = CFG;
+    if (this.day >= C.dayCount - 1) { this.finish('win'); return; }
+    this.events.push({ type: 'dayEnd', day: this.day });
+    this.day++;
+    this.setupDay();
+    this.mode = 'between'; this.breakT = 0;
+    this.grip = Math.min(1, this.grip + C.carryGrip);                // 夜のあいだに少し休む
+    this.tear = Math.max(0, this.tear - C.carryTear);                // ちぎれ度も少しだけ戻る（残りは持ち越し）
+    if (this.exhaust > 0) { this.exhaust = 0; this.grip = Math.max(this.grip, C.exhaustReturn); }
+    this.events.push({ type: 'day', day: this.day });
   },
   finish(kind) {
     this.mode = kind; this.overT = 0; this.tries++;
-    this.result = { kind, t: this.t, grip: this.grip, tear: this.tear, seed: this.seed };
+    this.result = { kind, day: this.day, weather: this.dayCfg().name, t: this.t, grip: this.grip, tear: this.tear, seed: this.seed };
     this.events.push({ type: kind });
   },
 
@@ -196,8 +273,8 @@ const Game = {
     if (this.mode === 'ready') { this.begin(); this.holding = true; this.events.push({ type: 'press', ok: true }); return 'start'; }
     if (this.mode === 'win' || this.mode === 'lose') {
       if (!this.canRetry()) return 'wait';
-      this.reset(this.seed + 1); this.begin(); this.holding = true; this.events.push({ type: 'press', ok: true });
-      return 'retry';
+      this.reset(this.seed + 1);   // タイトルへ戻る（始める日は ?day= のまま）
+      return 'title';
     }
     if (this.holding) return 'none';
     this.holding = true;
@@ -207,8 +284,7 @@ const Game = {
   onUp() { if (!this.holding) return; this.holding = false; this.events.push({ type: 'release' }); },
   clearInput() { this.holding = false; },
 };
-function lerpN(a, b, k) { return a + (b - a) * k; }
-Game.reset(CFG.seed);
+Game.reset(CFG.seed, 0);
 
 // ===== 画面の大きさ・見た目の状態（ロジックには触れない）=====
 const cv = document.getElementById('cv'), cx = cv.getContext('2d');
@@ -236,17 +312,26 @@ const V = {
   pulse: 0,         // 押した瞬間の反応（1 から減る）
   pulseOk: true,    // false = 力尽き中（ぷるぷるだけ）
   tremble: 0,       // ぷるぷるの強さ
+  sw: 0,            // 向きつきの風（右向きが正）をなめらかにしたもの
   fly: null,        // 飛ばされた葉
   parts: [],        // 舞う落ち葉
   streaks: [],      // 突風の筋
-  lastWindParts: 0,
+  rain: [], snow: [],
+  sky: null, dark: 0, rainAmt: 0, snowAmt: 0,   // 天気に合わせてなめらかに変わる
+  lastWindParts: 0, rainAcc: 0, snowAcc: 0,
 };
 // 葉の付け根（枝の先）
 const PIVOT = { x: 58, y: 36 };
 
 function updateVis(dt) {
-  const g = Game, C = CFG;
+  const g = Game, C = CFG, d = g.dayCfg();
   V.vt += dt;
+  // 天気（空の色・暗さ・雨・雪）：日が替わると少しずつ変わる。最初は一気に合わせる
+  if (!V.sky) { V.sky = d.sky.slice(); V.dark = d.dark; V.rainAmt = d.rain; V.snowAmt = d.snow; }
+  const k = Math.min(1, C.skyLerp * dt);
+  V.sky = V.sky.map((c, i) => mixc(c, d.sky[i], k));
+  V.dark = lerp(V.dark, d.dark, k); V.rainAmt = lerp(V.rainAmt, d.rain, k); V.snowAmt = lerp(V.snowAmt, d.snow, k);
+
   const target = g.gripping() ? 1 : 0;
   V.press += (target - V.press) * Math.min(1, (target > V.press ? C.pressAttack : C.pressRelease) * dt);
   V.pulse = Math.max(0, V.pulse - dt * 4.5);
@@ -254,21 +339,37 @@ function updateVis(dt) {
   const tTarget = (g.exhaust > 0 ? 0.35 : 0) + (exhHold ? 0.65 : 0);
   V.tremble += (tTarget - V.tremble) * Math.min(1, 12 * dt);
   const w = windView();
-  // 落ち葉：ふだんは少し、予告のあいだと突風のあいだは多く
+  const swT = (g.mode === 'ready' ? 1 : g.windDir) * w;
+  V.sw += (swT - V.sw) * Math.min(1, 16 * dt);
+  // 落ち葉：ふだんは少し、予告のあいだと突風のあいだは多く。向きは予告の向き
+  const dir = g.warn > 0.15 ? g.warnDir : (g.mode === 'ready' ? 1 : g.windDir);
   const rate = 0.7 + 2.5 * w + 9 * g.warn;
   V.lastWindParts += rate * dt;
   while (V.lastWindParts >= 1) {
     V.lastWindParts -= 1;
-    V.parts.push({ x: -6, y: 8 + Math.random() * 160, vx: 10 + Math.random() * 14 + w * 40 + g.warn * 24, vy: -4 + Math.random() * 12, rot: Math.random() * 6.28, vr: (Math.random() - .5) * 6, s: 0.9 + Math.random() * 1.1, ph: Math.random() * 6.28, a: 0 });
+    V.parts.push({ x: dir > 0 ? -6 : 106, y: 8 + Math.random() * 160, vx: 10 + Math.random() * 14 + w * 40 + g.warn * 24, vy: -4 + Math.random() * 12, dir, rot: Math.random() * 6.28, vr: (Math.random() - .5) * 6, s: 0.9 + Math.random() * 1.1, ph: Math.random() * 6.28, a: 0 });
   }
   for (const p of V.parts) {
-    p.x += (p.vx + w * 22) * dt; p.y += (p.vy + Math.sin(V.vt * 3 + p.ph) * 7) * dt; p.rot += p.vr * dt; p.a = Math.min(1, p.a + dt * 2);
+    p.x += p.dir * (p.vx + w * 22) * dt; p.y += (p.vy + Math.sin(V.vt * 3 + p.ph) * 7) * dt; p.rot += p.vr * dt * p.dir; p.a = Math.min(1, p.a + dt * 2);
   }
-  V.parts = V.parts.filter(p => p.x < 112 && p.y < 190);
+  V.parts = V.parts.filter(p => p.x < 114 && p.x > -14 && p.y < 190);
   // 突風の筋
-  if (w > C.tearThreshold && Math.random() < 0.5) V.streaks.push({ x: -10, y: 6 + Math.random() * 160, l: 14 + Math.random() * 18, v: 150 + Math.random() * 90, a: 0.25 * (w - C.tearThreshold) / (1 - C.tearThreshold) + 0.08 });
-  for (const s of V.streaks) s.x += s.v * dt;
-  V.streaks = V.streaks.filter(s => s.x < 115);
+  if (w > C.tearThreshold && Math.random() < 0.5) {
+    const sd = g.windDir;
+    V.streaks.push({ x: sd > 0 ? -10 : 110, dir: sd, y: 6 + Math.random() * 160, l: 14 + Math.random() * 18, v: 150 + Math.random() * 90, a: 0.25 * (w - C.tearThreshold) / (1 - C.tearThreshold) + 0.08 });
+  }
+  for (const s of V.streaks) s.x += s.dir * s.v * dt;
+  V.streaks = V.streaks.filter(s => s.x < 125 && s.x > -25);
+  // 雨
+  V.rainAcc += V.rainAmt * dt;
+  while (V.rainAcc >= 1) { V.rainAcc -= 1; V.rain.push({ x: -20 + Math.random() * 140, y: -6, v: 120 + Math.random() * 50, l: 3 + Math.random() * 3 }); }
+  for (const r of V.rain) { r.y += r.v * dt; r.x += (14 + V.sw * 55) * dt; }
+  V.rain = V.rain.filter(r => r.y < 182);
+  // 雪
+  V.snowAcc += V.snowAmt * dt;
+  while (V.snowAcc >= 1) { V.snowAcc -= 1; V.snow.push({ x: -10 + Math.random() * 120, y: -4, v: 9 + Math.random() * 10, r: 0.3 + Math.random() * 0.5, ph: Math.random() * 6.28 }); }
+  for (const s of V.snow) { s.y += s.v * dt; s.x += (Math.sin(V.vt * 1.5 + s.ph) * 4 + 3 + V.sw * 30) * dt; }
+  V.snow = V.snow.filter(s => s.y < 182);
   // 飛ばされた葉
   const f = V.fly;
   if (f) {
@@ -281,8 +382,8 @@ function windView() { return Game.mode === 'ready' ? Game.baseAt(V.vt) : Game.wi
 
 // 葉の見かけの位置と角度（描画・飛ばされる始点で共通）
 function leafPose() {
-  const g = Game, C = CFG, w = windView(), P = V.press;
-  let ang = -(0.05 + w * (1 - 0.72 * P) * 0.95);
+  const g = Game, w = windView(), P = V.press;
+  let ang = -(0.05 + V.sw * (1 - 0.72 * P) * 0.95);
   ang += Math.sin(V.vt * 1.3) * 0.025 * (1 - P);
   ang += Math.sin(V.vt * (13 + 10 * w)) * 0.035 * w * (1 - P);
   ang += Math.sin(V.vt * 47) * (0.05 * g.tear * g.tear + 0.075 * V.tremble);
@@ -299,18 +400,21 @@ function render() {
   drawBackground(w);
   setWorld();
   drawFarTrees(w);
+  drawDark();
   drawStreaks();
   drawBranch();
   if (g.mode !== 'lose' || !V.fly) drawLeafAtBranch();
   if (V.fly) drawFlyingLeaf();
   drawParts();
+  drawWeather();
   drawGauges();
 }
 
 // ===== 絵（仮の図形。コードで描く）=====
 function drawBackground(w) {
   const g = cx.createLinearGradient(0, 0, 0, H * DPR);
-  g.addColorStop(0, '#cfc8b8'); g.addColorStop(0.6, '#b4ad9f'); g.addColorStop(1, '#8e897d');
+  const sk = V.sky || CFG.days[0].sky;
+  g.addColorStop(0, sk[0]); g.addColorStop(0.6, sk[1]); g.addColorStop(1, sk[2]);
   cx.fillStyle = g; cx.fillRect(0, 0, W * DPR, H * DPR);
 }
 
@@ -328,7 +432,8 @@ function drawFarTrees(w) {
   const g = Game, v = V.vt;
   // 地面
   cx.fillStyle = '#7f7a6e'; cx.fillRect(-60, 152, 220, 80);
-  const swayBase = Math.sin(v * 1.4) * 0.5 + w * 2.8;
+  // 木は風の向きに傾く。予告のあいだは、これから来る向きへ傾いて震える（木枯らしの日は向きが分かる）
+  const swayBase = Math.sin(v * 1.4) * 0.5 + V.sw * 2.8 + g.warn * g.warnDir * 2.4;
   const warnShake = g.warn * (Math.sin(v * 9) * 1.8 + Math.sin(v * 13.7 + 1) * 1.1);
   tree(5, 154, 44, swayBase + warnShake * 0.9, '#8a8478');
   tree(94, 154, 56, swayBase * 1.2 + warnShake * 1.1, '#857f72');
@@ -336,6 +441,27 @@ function drawFarTrees(w) {
   tree(104, 156, 48, swayBase + warnShake, '#6f6a5f');
 }
 
+// 暗い天気（嵐の夜など）：背景だけ暗くして、枝と葉は暗くしない
+function drawDark() {
+  if (V.dark < 0.01) return;
+  cx.save(); cx.setTransform(1, 0, 0, 1, 0, 0);
+  cx.fillStyle = 'rgba(14,18,32,' + V.dark + ')'; cx.fillRect(0, 0, W * DPR, H * DPR);
+  cx.restore();
+}
+// 雨・雪
+function drawWeather() {
+  if (V.rain.length) {
+    cx.save(); cx.strokeStyle = 'rgba(225,235,242,0.38)'; cx.lineWidth = 0.35; cx.lineCap = 'round';
+    cx.beginPath();
+    for (const r of V.rain) { cx.moveTo(r.x, r.y); cx.lineTo(r.x - 0.25 * r.l - V.sw * 0.7 * r.l, r.y - r.l); }
+    cx.stroke(); cx.restore();
+  }
+  if (V.snow.length) {
+    cx.save(); cx.fillStyle = 'rgba(255,255,255,0.88)';
+    for (const s of V.snow) { cx.beginPath(); cx.arc(s.x, s.y, s.r, 0, 6.283); cx.fill(); }
+    cx.restore();
+  }
+}
 function drawBranch() {
   cx.save();
   cx.strokeStyle = '#4f4034'; cx.lineCap = 'round';
@@ -419,7 +545,7 @@ function drawParts() {
 }
 function drawStreaks() {
   cx.save(); cx.lineCap = 'round'; cx.lineWidth = 0.5;
-  for (const s of V.streaks) { cx.strokeStyle = 'rgba(255,255,255,' + s.a + ')'; cx.beginPath(); cx.moveTo(s.x - s.l, s.y); cx.lineTo(s.x, s.y); cx.stroke(); }
+  for (const s of V.streaks) { cx.strokeStyle = 'rgba(255,255,255,' + s.a + ')'; cx.beginPath(); cx.moveTo(s.x - s.dir * s.l, s.y); cx.lineTo(s.x, s.y); cx.stroke(); }
   cx.restore();
 }
 
@@ -439,7 +565,7 @@ function drawGauges() {
   bar(62, 'ちぎれ', g.tear, '#a8452e', 0.8);
   // 1日の進み（上に細い線）
   cx.globalAlpha = 0.4; cx.fillStyle = '#4a4036'; cx.textAlign = 'left';
-  cx.font = '3.6px ' + FONT; cx.fillText('1日目', 8, 8.5);
+  cx.font = '3.6px ' + FONT; cx.fillText((g.day + 1) + '日目', 8, 8.5);
   cx.fillStyle = 'rgba(60,50,40,0.18)'; cx.fillRect(8, 11, 84, 0.6);
   cx.fillStyle = 'rgba(60,50,40,0.55)'; cx.fillRect(8, 11, 84 * clamp(g.t / CFG.dayLen, 0, 1), 0.6);
   cx.restore();
@@ -452,7 +578,7 @@ function rr(c, x, y, w, h, r) {
 
 // ===== 操作・ループ・表示 =====
 const $ = id => document.getElementById(id);
-let last = 0, acc = 0, activePointer = null, keyDown = false, resShown = false;
+let dayKey = -1, last = 0, acc = 0, activePointer = null, keyDown = false, resShown = false;
 
 function bindUI() {
   // 画面のどこでも：押している間しがみつく。指ごとではなく最初の 1 本だけ見る
@@ -496,20 +622,30 @@ function handleEvents() {
   for (const e of ev) {
     if (e.type === 'press') { V.pulse = 1; V.pulseOk = e.ok; }
     else if (e.type === 'lose') startFly();
-    else if (e.type === 'begin') { V.fly = null; }
+    else if (e.type === 'begin' || e.type === 'day') { V.fly = null; }
   }
   ev.length = 0;
 }
 
 // 状態に合わせて、文字の表示を切り替える
 function updateHud() {
-  const m = Game.mode;
+  const m = Game.mode, d = Game.dayCfg();
   $('ready').classList.toggle('hide', m !== 'ready');
+  if (m === 'ready') V.fly = null;
+  // 日の表示：日替わりのあいだは出して、日が始まるとすぐ薄れる
+  const dayOp = m === 'between' ? 1 : (m === 'play' ? clamp(1 - Game.t / 0.9, 0, 1) : 0);
+  $('day').style.opacity = dayOp.toFixed(2);
+  if (dayOp > 0 && dayKey !== Game.day) {
+    dayKey = Game.day;
+    $('dayBig').textContent = (Game.day + 1) + '日目'; $('daySub').textContent = d.name;
+  }
   const over = m === 'win' || m === 'lose';
   const show = over && Game.overT > (m === 'lose' ? 1.3 : 0.6);
   if (show && !resShown) {
-    $('resBig').textContent = m === 'win' ? '1日目 耐えた' : '飛ばされた';
-    $('resSub').textContent = 'タップでもう一度';
+    const r = Game.result;
+    $('resBig').textContent = m === 'win' ? '退院の日' : '飛ばされた';
+    $('resMid').textContent = m === 'win' ? CFG.dayCount + '日間 耐えた' : (r.day + 1) + '日目 ' + r.weather + 'のとき';
+    $('resSub').textContent = 'タップでタイトルへ';
   }
   resShown = show;
   $('res').classList.toggle('on', show);
@@ -529,7 +665,11 @@ function frame(ts) {
   requestAnimationFrame(frame);
 }
 
-Game.reset(Math.floor(Math.random() * 1e9));
+// テストプレイ用：URL の ?day=5 で 5 日目から始める（画面には出さない）
+(function () {
+  const m = /[?&]day=(\d+)/.exec(location.search);
+  Game.reset(Math.floor(Math.random() * 1e9), m ? parseInt(m[1], 10) - 1 : 0);
+})();
 resize();
 bindUI();
 requestAnimationFrame(frame);

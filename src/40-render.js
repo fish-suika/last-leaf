@@ -25,17 +25,26 @@ const V = {
   pulse: 0,         // 押した瞬間の反応（1 から減る）
   pulseOk: true,    // false = 力尽き中（ぷるぷるだけ）
   tremble: 0,       // ぷるぷるの強さ
+  sw: 0,            // 向きつきの風（右向きが正）をなめらかにしたもの
   fly: null,        // 飛ばされた葉
   parts: [],        // 舞う落ち葉
   streaks: [],      // 突風の筋
-  lastWindParts: 0,
+  rain: [], snow: [],
+  sky: null, dark: 0, rainAmt: 0, snowAmt: 0,   // 天気に合わせてなめらかに変わる
+  lastWindParts: 0, rainAcc: 0, snowAcc: 0,
 };
 // 葉の付け根（枝の先）
 const PIVOT = { x: 58, y: 36 };
 
 function updateVis(dt) {
-  const g = Game, C = CFG;
+  const g = Game, C = CFG, d = g.dayCfg();
   V.vt += dt;
+  // 天気（空の色・暗さ・雨・雪）：日が替わると少しずつ変わる。最初は一気に合わせる
+  if (!V.sky) { V.sky = d.sky.slice(); V.dark = d.dark; V.rainAmt = d.rain; V.snowAmt = d.snow; }
+  const k = Math.min(1, C.skyLerp * dt);
+  V.sky = V.sky.map((c, i) => mixc(c, d.sky[i], k));
+  V.dark = lerp(V.dark, d.dark, k); V.rainAmt = lerp(V.rainAmt, d.rain, k); V.snowAmt = lerp(V.snowAmt, d.snow, k);
+
   const target = g.gripping() ? 1 : 0;
   V.press += (target - V.press) * Math.min(1, (target > V.press ? C.pressAttack : C.pressRelease) * dt);
   V.pulse = Math.max(0, V.pulse - dt * 4.5);
@@ -43,21 +52,37 @@ function updateVis(dt) {
   const tTarget = (g.exhaust > 0 ? 0.35 : 0) + (exhHold ? 0.65 : 0);
   V.tremble += (tTarget - V.tremble) * Math.min(1, 12 * dt);
   const w = windView();
-  // 落ち葉：ふだんは少し、予告のあいだと突風のあいだは多く
+  const swT = (g.mode === 'ready' ? 1 : g.windDir) * w;
+  V.sw += (swT - V.sw) * Math.min(1, 16 * dt);
+  // 落ち葉：ふだんは少し、予告のあいだと突風のあいだは多く。向きは予告の向き
+  const dir = g.warn > 0.15 ? g.warnDir : (g.mode === 'ready' ? 1 : g.windDir);
   const rate = 0.7 + 2.5 * w + 9 * g.warn;
   V.lastWindParts += rate * dt;
   while (V.lastWindParts >= 1) {
     V.lastWindParts -= 1;
-    V.parts.push({ x: -6, y: 8 + Math.random() * 160, vx: 10 + Math.random() * 14 + w * 40 + g.warn * 24, vy: -4 + Math.random() * 12, rot: Math.random() * 6.28, vr: (Math.random() - .5) * 6, s: 0.9 + Math.random() * 1.1, ph: Math.random() * 6.28, a: 0 });
+    V.parts.push({ x: dir > 0 ? -6 : 106, y: 8 + Math.random() * 160, vx: 10 + Math.random() * 14 + w * 40 + g.warn * 24, vy: -4 + Math.random() * 12, dir, rot: Math.random() * 6.28, vr: (Math.random() - .5) * 6, s: 0.9 + Math.random() * 1.1, ph: Math.random() * 6.28, a: 0 });
   }
   for (const p of V.parts) {
-    p.x += (p.vx + w * 22) * dt; p.y += (p.vy + Math.sin(V.vt * 3 + p.ph) * 7) * dt; p.rot += p.vr * dt; p.a = Math.min(1, p.a + dt * 2);
+    p.x += p.dir * (p.vx + w * 22) * dt; p.y += (p.vy + Math.sin(V.vt * 3 + p.ph) * 7) * dt; p.rot += p.vr * dt * p.dir; p.a = Math.min(1, p.a + dt * 2);
   }
-  V.parts = V.parts.filter(p => p.x < 112 && p.y < 190);
+  V.parts = V.parts.filter(p => p.x < 114 && p.x > -14 && p.y < 190);
   // 突風の筋
-  if (w > C.tearThreshold && Math.random() < 0.5) V.streaks.push({ x: -10, y: 6 + Math.random() * 160, l: 14 + Math.random() * 18, v: 150 + Math.random() * 90, a: 0.25 * (w - C.tearThreshold) / (1 - C.tearThreshold) + 0.08 });
-  for (const s of V.streaks) s.x += s.v * dt;
-  V.streaks = V.streaks.filter(s => s.x < 115);
+  if (w > C.tearThreshold && Math.random() < 0.5) {
+    const sd = g.windDir;
+    V.streaks.push({ x: sd > 0 ? -10 : 110, dir: sd, y: 6 + Math.random() * 160, l: 14 + Math.random() * 18, v: 150 + Math.random() * 90, a: 0.25 * (w - C.tearThreshold) / (1 - C.tearThreshold) + 0.08 });
+  }
+  for (const s of V.streaks) s.x += s.dir * s.v * dt;
+  V.streaks = V.streaks.filter(s => s.x < 125 && s.x > -25);
+  // 雨
+  V.rainAcc += V.rainAmt * dt;
+  while (V.rainAcc >= 1) { V.rainAcc -= 1; V.rain.push({ x: -20 + Math.random() * 140, y: -6, v: 120 + Math.random() * 50, l: 3 + Math.random() * 3 }); }
+  for (const r of V.rain) { r.y += r.v * dt; r.x += (14 + V.sw * 55) * dt; }
+  V.rain = V.rain.filter(r => r.y < 182);
+  // 雪
+  V.snowAcc += V.snowAmt * dt;
+  while (V.snowAcc >= 1) { V.snowAcc -= 1; V.snow.push({ x: -10 + Math.random() * 120, y: -4, v: 9 + Math.random() * 10, r: 0.3 + Math.random() * 0.5, ph: Math.random() * 6.28 }); }
+  for (const s of V.snow) { s.y += s.v * dt; s.x += (Math.sin(V.vt * 1.5 + s.ph) * 4 + 3 + V.sw * 30) * dt; }
+  V.snow = V.snow.filter(s => s.y < 182);
   // 飛ばされた葉
   const f = V.fly;
   if (f) {
@@ -70,8 +95,8 @@ function windView() { return Game.mode === 'ready' ? Game.baseAt(V.vt) : Game.wi
 
 // 葉の見かけの位置と角度（描画・飛ばされる始点で共通）
 function leafPose() {
-  const g = Game, C = CFG, w = windView(), P = V.press;
-  let ang = -(0.05 + w * (1 - 0.72 * P) * 0.95);
+  const g = Game, w = windView(), P = V.press;
+  let ang = -(0.05 + V.sw * (1 - 0.72 * P) * 0.95);
   ang += Math.sin(V.vt * 1.3) * 0.025 * (1 - P);
   ang += Math.sin(V.vt * (13 + 10 * w)) * 0.035 * w * (1 - P);
   ang += Math.sin(V.vt * 47) * (0.05 * g.tear * g.tear + 0.075 * V.tremble);
@@ -88,10 +113,12 @@ function render() {
   drawBackground(w);
   setWorld();
   drawFarTrees(w);
+  drawDark();
   drawStreaks();
   drawBranch();
   if (g.mode !== 'lose' || !V.fly) drawLeafAtBranch();
   if (V.fly) drawFlyingLeaf();
   drawParts();
+  drawWeather();
   drawGauges();
 }
