@@ -49,38 +49,40 @@ const CFG = {
   skyLerp: 1.6,          // 空の色が変わる速さ（毎秒）
 
   // ---- 日ごとの天気（1日目は Phase 1 の数値のまま。基準）----
+  // 難しさの曲線：1 日目から 5 日目（嵐の夜）まで少しずつ厳しくなり、5 日目がピーク。6 日目はやや易しく、7 日目（初雪の朝）は 1〜2 日目ほどに易しい（最後は静かに越える）
   // first = 最初の突風の時刻、gap = 突風の終わりから次の始まりまで、hold = 最大の強さが続く長さ、peak = 突風の強さ（すべて [最小, 最大]）
   // drainMul / windDrainMul / recoverMul = 握力の減り・風による減り・回復にかける倍率
+  // tearMul = ちぎれ度のたまる速さにかける倍率（予告に遅れたとき・力尽きたときに効く）
   // reverseP = 逆向きの突風になる確率（予告のとき、木の傾き・落ち葉の向きで分かる）
   // dark = 背景の暗さ、rain / snow = 雨粒・雪の量（見た目だけ）
   days: [
     { name: 'そよ風', sky: ['#cfc8b8', '#b4ad9f', '#8e897d'], dark: 0, rain: 0, snow: 0,
       baseMean: 0.2, baseAmp: 0.12, warnLead: 1.0, ramp: 0.25, decay: 0.3,
       first: [1.8, 2.1], gap: [1.5, 2.0], hold: [0.8, 1.0], peak: [0.85, 1.0],
-      drainMul: 1, windDrainMul: 1, recoverMul: 1, reverseP: 0 },
+      drainMul: 1, windDrainMul: 1, recoverMul: 1, tearMul: 1, reverseP: 0 },
     { name: '雨', sky: ['#aeb4b6', '#97a0a3', '#767f82'], dark: 0.1, rain: 70, snow: 0,
       baseMean: 0.22, baseAmp: 0.12, warnLead: 1.0, ramp: 0.25, decay: 0.3,
-      first: [1.8, 2.1], gap: [1.5, 2.0], hold: [0.8, 1.0], peak: [0.85, 1.0],
-      drainMul: 1.35, windDrainMul: 1, recoverMul: 1, reverseP: 0 },
+      first: [1.8, 2.1], gap: [1.5, 2.0], hold: [0.85, 1.05], peak: [0.85, 1.0],
+      drainMul: 1.08, windDrainMul: 1, recoverMul: 1, tearMul: 1.1, reverseP: 0 },
     { name: '強風', sky: ['#c4b9a0', '#a99d86', '#857b69'], dark: 0.05, rain: 0, snow: 0,
       baseMean: 0.26, baseAmp: 0.13, warnLead: 1.0, ramp: 0.22, decay: 0.3,
-      first: [1.7, 2.0], gap: [1.4, 1.9], hold: [0.9, 1.2], peak: [0.93, 1.0],
-      drainMul: 1, windDrainMul: 1.3, recoverMul: 1, reverseP: 0 },
+      first: [1.7, 2.0], gap: [1.4, 1.9], hold: [0.9, 1.15], peak: [0.93, 1.0],
+      drainMul: 1, windDrainMul: 1.15, recoverMul: 1, tearMul: 1.25, reverseP: 0 },
     { name: '冷え込み', sky: ['#b9c3cf', '#a1adbb', '#7f8a97'], dark: 0.12, rain: 0, snow: 0,
-      baseMean: 0.22, baseAmp: 0.12, warnLead: 1.0, ramp: 0.25, decay: 0.3,
-      first: [1.8, 2.1], gap: [1.5, 2.0], hold: [0.85, 1.1], peak: [0.9, 1.0],
-      drainMul: 1, windDrainMul: 1, recoverMul: 0.55, reverseP: 0 },
+      baseMean: 0.22, baseAmp: 0.12, warnLead: 0.95, ramp: 0.25, decay: 0.3,
+      first: [1.8, 2.1], gap: [1.35, 1.85], hold: [1.0, 1.25], peak: [0.9, 1.0],
+      drainMul: 1, windDrainMul: 1, recoverMul: 0.65, tearMul: 1.4, reverseP: 0 },
     { name: '嵐の夜', sky: ['#4a5260', '#3a414d', '#2a2f38'], dark: 0.5, rain: 95, snow: 0,
-      baseMean: 0.25, baseAmp: 0.13, warnLead: 1.0, ramp: 0.22, decay: 0.3,
-      first: [1.6, 1.9], gap: [1.2, 1.7], hold: [0.8, 1.0], peak: [0.92, 1.0],
-      drainMul: 1.1, windDrainMul: 1, recoverMul: 1, reverseP: 0 },
+      baseMean: 0.25, baseAmp: 0.13, warnLead: 0.9, ramp: 0.22, decay: 0.3,
+      first: [1.6, 1.9], gap: [1.2, 1.65], hold: [1.0, 1.25], peak: [0.95, 1.0],
+      drainMul: 1.2, windDrainMul: 1, recoverMul: 1, tearMul: 1.6, reverseP: 0 },
     { name: '木枯らし', sky: ['#b8a68f', '#a08e78', '#7a6c5a'], dark: 0.12, rain: 0, snow: 0,
-      baseMean: 0.23, baseAmp: 0.12, warnLead: 1.0, ramp: 0.25, decay: 0.3,
-      first: [1.8, 2.1], gap: [1.2, 1.7], hold: [0.9, 1.1], peak: [0.88, 1.0],
-      drainMul: 1.1, windDrainMul: 1, recoverMul: 1, reverseP: 0.5 },
+      baseMean: 0.23, baseAmp: 0.12, warnLead: 0.95, ramp: 0.25, decay: 0.3,
+      first: [1.8, 2.1], gap: [1.25, 1.75], hold: [0.9, 1.1], peak: [0.88, 1.0],
+      drainMul: 1.15, windDrainMul: 1, recoverMul: 1, tearMul: 1.3, reverseP: 0.5 },
     { name: '初雪の朝', sky: ['#dfe3e8', '#cdd3da', '#aab1b9'], dark: 0, rain: 0, snow: 60,
-      baseMean: 0.26, baseAmp: 0.13, warnLead: 0.9, ramp: 0.22, decay: 0.3,
-      first: [1.7, 2.0], gap: [1.15, 1.6], hold: [0.9, 1.2], peak: [0.95, 1.0],
-      drainMul: 1.1, windDrainMul: 1.1, recoverMul: 0.8, reverseP: 0.3 },
+      baseMean: 0.24, baseAmp: 0.12, warnLead: 1.0, ramp: 0.25, decay: 0.3,
+      first: [1.8, 2.1], gap: [1.45, 1.95], hold: [0.85, 1.05], peak: [0.88, 1.0],
+      drainMul: 1, windDrainMul: 1, recoverMul: 0.9, tearMul: 0.9, reverseP: 0.2 },
   ],
 };

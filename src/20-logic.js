@@ -48,7 +48,7 @@ const Game = {
     this.setupDay();
     this.mode = 'ready'; this.grip = 1; this.tear = 0; this.exhaust = 0; this.breakT = 0; this.introT = 0; this.endT = 0;
     this.holding = false; this.overT = 0; this.result = null; this.events.length = 0;
-    this.stats = { holdTime: 0, exhaustCount: 0, maxTear: 0 };
+    this.stats = { holdTime: 0, exhaustCount: 0, maxTear: 0, minGrip: 1 };
   },
   // その日の風（突風の並び・ベースの位相）を決める。1日目は従来どおり seed そのもので引く
   setupDay() {
@@ -130,12 +130,13 @@ const Game = {
     }
     // ちぎれ度
     if (this.gusting) {
-      if (!this.gripping()) this.tear += (this.wind - C.tearThreshold) / (1 - C.tearThreshold) * C.tearRate * dt;
+      if (!this.gripping()) this.tear += (this.wind - C.tearThreshold) / (1 - C.tearThreshold) * C.tearRate * (d.tearMul || 1) * dt;
     } else {
       this.tear -= C.tearRecover * dt;
     }
     this.tear = clamp(this.tear, 0, 1);
     this.stats.maxTear = Math.max(this.stats.maxTear, this.tear);
+    this.stats.minGrip = Math.min(this.stats.minGrip, this.grip);
     if (this.tear >= 1) { this.finish('lose'); return; }
     for (const gu of this.gusts) {   // 突風が過ぎた（しのいだ）
       const e = gu.t0 + gu.ramp + gu.hold + gu.decay;

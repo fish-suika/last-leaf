@@ -124,39 +124,41 @@ const CFG = {
   skyLerp: 1.6,          // 空の色が変わる速さ（毎秒）
 
   // ---- 日ごとの天気（1日目は Phase 1 の数値のまま。基準）----
+  // 難しさの曲線：1 日目から 5 日目（嵐の夜）まで少しずつ厳しくなり、5 日目がピーク。6 日目はやや易しく、7 日目（初雪の朝）は 1〜2 日目ほどに易しい（最後は静かに越える）
   // first = 最初の突風の時刻、gap = 突風の終わりから次の始まりまで、hold = 最大の強さが続く長さ、peak = 突風の強さ（すべて [最小, 最大]）
   // drainMul / windDrainMul / recoverMul = 握力の減り・風による減り・回復にかける倍率
+  // tearMul = ちぎれ度のたまる速さにかける倍率（予告に遅れたとき・力尽きたときに効く）
   // reverseP = 逆向きの突風になる確率（予告のとき、木の傾き・落ち葉の向きで分かる）
   // dark = 背景の暗さ、rain / snow = 雨粒・雪の量（見た目だけ）
   days: [
     { name: 'そよ風', sky: ['#cfc8b8', '#b4ad9f', '#8e897d'], dark: 0, rain: 0, snow: 0,
       baseMean: 0.2, baseAmp: 0.12, warnLead: 1.0, ramp: 0.25, decay: 0.3,
       first: [1.8, 2.1], gap: [1.5, 2.0], hold: [0.8, 1.0], peak: [0.85, 1.0],
-      drainMul: 1, windDrainMul: 1, recoverMul: 1, reverseP: 0 },
+      drainMul: 1, windDrainMul: 1, recoverMul: 1, tearMul: 1, reverseP: 0 },
     { name: '雨', sky: ['#aeb4b6', '#97a0a3', '#767f82'], dark: 0.1, rain: 70, snow: 0,
       baseMean: 0.22, baseAmp: 0.12, warnLead: 1.0, ramp: 0.25, decay: 0.3,
-      first: [1.8, 2.1], gap: [1.5, 2.0], hold: [0.8, 1.0], peak: [0.85, 1.0],
-      drainMul: 1.35, windDrainMul: 1, recoverMul: 1, reverseP: 0 },
+      first: [1.8, 2.1], gap: [1.5, 2.0], hold: [0.85, 1.05], peak: [0.85, 1.0],
+      drainMul: 1.08, windDrainMul: 1, recoverMul: 1, tearMul: 1.1, reverseP: 0 },
     { name: '強風', sky: ['#c4b9a0', '#a99d86', '#857b69'], dark: 0.05, rain: 0, snow: 0,
       baseMean: 0.26, baseAmp: 0.13, warnLead: 1.0, ramp: 0.22, decay: 0.3,
-      first: [1.7, 2.0], gap: [1.4, 1.9], hold: [0.9, 1.2], peak: [0.93, 1.0],
-      drainMul: 1, windDrainMul: 1.3, recoverMul: 1, reverseP: 0 },
+      first: [1.7, 2.0], gap: [1.4, 1.9], hold: [0.9, 1.15], peak: [0.93, 1.0],
+      drainMul: 1, windDrainMul: 1.15, recoverMul: 1, tearMul: 1.25, reverseP: 0 },
     { name: '冷え込み', sky: ['#b9c3cf', '#a1adbb', '#7f8a97'], dark: 0.12, rain: 0, snow: 0,
-      baseMean: 0.22, baseAmp: 0.12, warnLead: 1.0, ramp: 0.25, decay: 0.3,
-      first: [1.8, 2.1], gap: [1.5, 2.0], hold: [0.85, 1.1], peak: [0.9, 1.0],
-      drainMul: 1, windDrainMul: 1, recoverMul: 0.55, reverseP: 0 },
+      baseMean: 0.22, baseAmp: 0.12, warnLead: 0.95, ramp: 0.25, decay: 0.3,
+      first: [1.8, 2.1], gap: [1.35, 1.85], hold: [1.0, 1.25], peak: [0.9, 1.0],
+      drainMul: 1, windDrainMul: 1, recoverMul: 0.65, tearMul: 1.4, reverseP: 0 },
     { name: '嵐の夜', sky: ['#4a5260', '#3a414d', '#2a2f38'], dark: 0.5, rain: 95, snow: 0,
-      baseMean: 0.25, baseAmp: 0.13, warnLead: 1.0, ramp: 0.22, decay: 0.3,
-      first: [1.6, 1.9], gap: [1.2, 1.7], hold: [0.8, 1.0], peak: [0.92, 1.0],
-      drainMul: 1.1, windDrainMul: 1, recoverMul: 1, reverseP: 0 },
+      baseMean: 0.25, baseAmp: 0.13, warnLead: 0.9, ramp: 0.22, decay: 0.3,
+      first: [1.6, 1.9], gap: [1.2, 1.65], hold: [1.0, 1.25], peak: [0.95, 1.0],
+      drainMul: 1.2, windDrainMul: 1, recoverMul: 1, tearMul: 1.6, reverseP: 0 },
     { name: '木枯らし', sky: ['#b8a68f', '#a08e78', '#7a6c5a'], dark: 0.12, rain: 0, snow: 0,
-      baseMean: 0.23, baseAmp: 0.12, warnLead: 1.0, ramp: 0.25, decay: 0.3,
-      first: [1.8, 2.1], gap: [1.2, 1.7], hold: [0.9, 1.1], peak: [0.88, 1.0],
-      drainMul: 1.1, windDrainMul: 1, recoverMul: 1, reverseP: 0.5 },
+      baseMean: 0.23, baseAmp: 0.12, warnLead: 0.95, ramp: 0.25, decay: 0.3,
+      first: [1.8, 2.1], gap: [1.25, 1.75], hold: [0.9, 1.1], peak: [0.88, 1.0],
+      drainMul: 1.15, windDrainMul: 1, recoverMul: 1, tearMul: 1.3, reverseP: 0.5 },
     { name: '初雪の朝', sky: ['#dfe3e8', '#cdd3da', '#aab1b9'], dark: 0, rain: 0, snow: 60,
-      baseMean: 0.26, baseAmp: 0.13, warnLead: 0.9, ramp: 0.22, decay: 0.3,
-      first: [1.7, 2.0], gap: [1.15, 1.6], hold: [0.9, 1.2], peak: [0.95, 1.0],
-      drainMul: 1.1, windDrainMul: 1.1, recoverMul: 0.8, reverseP: 0.3 },
+      baseMean: 0.24, baseAmp: 0.12, warnLead: 1.0, ramp: 0.25, decay: 0.3,
+      first: [1.8, 2.1], gap: [1.45, 1.95], hold: [0.85, 1.05], peak: [0.88, 1.0],
+      drainMul: 1, windDrainMul: 1, recoverMul: 0.9, tearMul: 0.9, reverseP: 0.2 },
   ],
 };
 
@@ -209,7 +211,7 @@ const Game = {
     this.setupDay();
     this.mode = 'ready'; this.grip = 1; this.tear = 0; this.exhaust = 0; this.breakT = 0; this.introT = 0; this.endT = 0;
     this.holding = false; this.overT = 0; this.result = null; this.events.length = 0;
-    this.stats = { holdTime: 0, exhaustCount: 0, maxTear: 0 };
+    this.stats = { holdTime: 0, exhaustCount: 0, maxTear: 0, minGrip: 1 };
   },
   // その日の風（突風の並び・ベースの位相）を決める。1日目は従来どおり seed そのもので引く
   setupDay() {
@@ -291,12 +293,13 @@ const Game = {
     }
     // ちぎれ度
     if (this.gusting) {
-      if (!this.gripping()) this.tear += (this.wind - C.tearThreshold) / (1 - C.tearThreshold) * C.tearRate * dt;
+      if (!this.gripping()) this.tear += (this.wind - C.tearThreshold) / (1 - C.tearThreshold) * C.tearRate * (d.tearMul || 1) * dt;
     } else {
       this.tear -= C.tearRecover * dt;
     }
     this.tear = clamp(this.tear, 0, 1);
     this.stats.maxTear = Math.max(this.stats.maxTear, this.tear);
+    this.stats.minGrip = Math.min(this.stats.minGrip, this.grip);
     if (this.tear >= 1) { this.finish('lose'); return; }
     for (const gu of this.gusts) {   // 突風が過ぎた（しのいだ）
       const e = gu.t0 + gu.ramp + gu.hold + gu.decay;
@@ -851,41 +854,41 @@ function rr(c, x, y, w, h, r) {
   c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
 }
 // ===== 病院・患者の部屋・結末の演出 =====
-// 病院は画面いっぱいの多階建て。ほかの部屋は外から中が見えず、患者の部屋の窓だけが中まで見える（温かい明かり）
-const PW = { x: 30, y: 91.8, w: 40, h: 29 };         // 患者の部屋の窓
+// 病院は寄りの絵：患者の窓とその周りの窓が、同じくらいの大きさで並ぶ。ほかの部屋は外から中が見えず、患者の部屋の窓だけ中まで見える（温かい明かり）
+const PW = { x: 32, y: 92, w: 36, h: 26 };         // 患者の部屋の窓
 const WIN = PW;
-const DOOR = { x: 44, w: 12, y: 141, h: 11 };
 const GROUND_Y = 152;
-const FL0 = 91, FLH = 12.2, COLP = 13.7, COLC = 50;   // 階の高さ・窓の間隔
+const ROW_Y = 103, ROW_H = 31, COLP = 40, COLC = 50;   // 窓の並び：1 段目の中心の高さ・段の間隔・横の間隔
 
 // 結末のクリアの進み（秒）。クリアの結末の外では -1（演出なし）、結果の画面では大きな値
 function winPhase() { return Game.mode === 'winEnd' ? Game.endT : (Game.mode === 'win' ? 99 : -1); }
 const hash2 = (a, b) => (((a * 73856093) ^ (b * 19349663)) >>> 0) % 100;
 
-// ほかの部屋の窓：中は見えない（反射・ブラインド・カーテン・消灯）
+// ほかの部屋の窓：中は見えない（反射・縦型ブラインド・縦ひだのカーテン・消灯）。横線は使わない
 function smallWindow(x, y, w, h, kind, lit) {
   const sk = V.sky || CFG.days[0].sky;
-  const frame = '#8d877a';
-  cx.fillStyle = frame; cx.fillRect(x - 0.6, y - 0.6, w + 1.2, h + 1.2);
+  cx.fillStyle = '#8a8478'; cx.fillRect(x - 1.1, y - 1.1, w + 2.2, h + 2.2);
+  cx.save(); cx.beginPath(); cx.rect(x, y, w, h); cx.clip();
   if (kind === 0) {            // ガラスの反射
     const g = cx.createLinearGradient(x, y, x + w, y + h);
     g.addColorStop(0, mixc(sk[1], '#d8dede', 0.35)); g.addColorStop(1, mixc(sk[2], '#6f7a80', 0.4));
     cx.fillStyle = g; cx.fillRect(x, y, w, h);
-    cx.fillStyle = 'rgba(255,255,255,0.18)'; cx.beginPath(); cx.moveTo(x + w * 0.15, y); cx.lineTo(x + w * 0.5, y); cx.lineTo(x + w * 0.2, y + h); cx.lineTo(x - w * 0.15, y + h); cx.clip && 0; cx.fill();
-  } else if (kind === 1) {     // ブラインド
-    cx.fillStyle = '#d6d1c2'; cx.fillRect(x, y, w, h);
-    cx.fillStyle = 'rgba(110,104,90,0.35)';
-    for (let k = 1.4; k < h * 0.78; k += 1.4) cx.fillRect(x, y + k, w, 0.35);
-    cx.fillStyle = '#c4bfae'; cx.fillRect(x, y + h * 0.78, w, h * 0.22);
-  } else if (kind === 2) {     // カーテン
-    cx.fillStyle = '#c9c2ad'; cx.fillRect(x, y, w, h);
-    cx.fillStyle = 'rgba(90,84,70,0.16)';
-    for (let k = 1; k < w; k += 1.7) cx.fillRect(x + k, y, 0.5, h);
-  } else {                      // 暗い
-    cx.fillStyle = '#4f565d'; cx.fillRect(x, y, w, h);
-    cx.fillStyle = 'rgba(255,255,255,0.08)'; cx.fillRect(x, y, w * 0.35, h);
+    cx.fillStyle = 'rgba(255,255,255,0.16)'; cx.beginPath(); cx.moveTo(x + w * 0.2, y); cx.lineTo(x + w * 0.5, y); cx.lineTo(x + w * 0.2, y + h); cx.lineTo(x - w * 0.1, y + h); cx.closePath(); cx.fill();
+  } else if (kind === 1) {     // 縦型ブラインド
+    cx.fillStyle = '#d3cebf'; cx.fillRect(x, y, w, h);
+    for (let k = 0; k < w; k += 2.1) { cx.fillStyle = 'rgba(100,94,80,0.30)'; cx.fillRect(x + k, y, 0.45, h); cx.fillStyle = 'rgba(255,255,255,0.20)'; cx.fillRect(x + k + 0.5, y, 0.5, h); }
+  } else if (kind === 2) {     // 縦ひだのカーテン
+    cx.fillStyle = '#c7c0aa'; cx.fillRect(x, y, w, h);
+    for (let k = 0; k < w; k += 3.4) { const gg = cx.createLinearGradient(x + k, 0, x + k + 3.4, 0); gg.addColorStop(0, 'rgba(255,255,255,0.18)'); gg.addColorStop(0.5, 'rgba(80,72,56,0.16)'); gg.addColorStop(1, 'rgba(255,255,255,0.10)'); cx.fillStyle = gg; cx.fillRect(x + k, y, 3.4, h); }
+  } else {                      // 消灯（暗い）
+    cx.fillStyle = '#4c535a'; cx.fillRect(x, y, w, h);
+    cx.fillStyle = 'rgba(255,255,255,0.07)'; cx.fillRect(x, y, w * 0.3, h);
   }
   if (lit) { cx.fillStyle = 'rgba(244,206,140,' + lit + ')'; cx.fillRect(x, y, w, h); }
+  cx.restore();
+  // 窓の真ん中の縦の桟と、敷居
+  cx.fillStyle = 'rgba(70,64,52,0.55)'; cx.fillRect(x + w / 2 - 0.35, y, 0.7, h);
+  cx.fillStyle = '#9b958a'; cx.fillRect(x - 1.8, y + h + 1.1, w + 3.6, 1.3);
 }
 
 function drawHospital() {
@@ -894,157 +897,181 @@ function drawHospital() {
   cx.fillStyle = '#b6b0a2'; cx.fillRect(X0, 86, XW, GROUND_Y - 86);                    // 壁
   cx.fillStyle = '#a39d8f'; cx.fillRect(X0, 85.2, XW, 2.8);                              // 屋上のふち
   cx.fillStyle = '#8d877a'; cx.fillRect(X0, 84.6, XW, 0.8);
-  cx.fillStyle = 'rgba(70,64,52,0.20)';
-  for (let i = 1; i <= 4; i++) cx.fillRect(X0, FL0 + FLH * i - 0.5, XW, 0.8);            // 階のしきり
+  // 壁板の縦の継ぎ目、階のしきり
+  cx.fillStyle = 'rgba(70,64,52,0.10)';
+  for (let k = -8; k <= 8; k++) cx.fillRect(COLC + COLP * (k + 0.5), 88, 0.6, GROUND_Y - 88);
+  cx.fillStyle = 'rgba(70,64,52,0.22)'; cx.fillRect(X0, ROW_Y + ROW_H / 2 + 5.2 - 0.5, XW, 0.9);
   cx.fillStyle = '#8f897c'; cx.fillRect(X0, GROUND_Y - 3, XW, 3);                        // 土台
-  // 壁の汚れ（ほんの少し）
   cx.fillStyle = 'rgba(90,80,64,0.06)';
-  for (let k = -9; k <= 9; k++) cx.fillRect(COLC + COLP * k + 6, 91, 0.9, 14 + hash2(k, 3) * 0.4);
+  for (let k = -9; k <= 9; k++) cx.fillRect(COLC + COLP * k + 17, 90, 1.1, 22 + hash2(k, 3) * 0.3);
   const night = V.dark > 0.3;
-  for (let i = 0; i < 4; i++) {
-    const y = FL0 + FLH * i + 2.3;
-    for (let k = -9; k <= 9; k++) {
-      const x = COLC + COLP * k - 4.5;
-      if (x + 9 > PW.x - 2 && x < PW.x + PW.w + 2 && y + 7.8 > PW.y - 2 && y < PW.y + PW.h + 2) continue;   // 患者の部屋のところ
-      const h = hash2(k + 20, i + 5), kind = h % 4, lit = night && h > 84 ? 0.5 : (h > 93 ? 0.16 : 0);
-      smallWindow(x, y, 9, 7.8, kind, lit);
-      if (h % 7 === 0) { cx.fillStyle = '#a7a193'; cx.fillRect(x + 1, y + 8.4, 6, 1.4); }   // 室外機
+  for (let r = 0; r < 2; r++) {
+    const cy = ROW_Y + ROW_H * r;
+    for (let k = -8; k <= 8; k++) {
+      const x = COLC + COLP * k - 15.5, y = cy - 12;
+      if (x + 31 > PW.x - 3 && x < PW.x + PW.w + 3 && r === 0) continue;                  // 患者の部屋のところ
+      const h = hash2(k + 20, r + 5), kind = h % 4, lit = night && h > 82 ? 0.45 : (h > 94 ? 0.14 : 0);
+      smallWindow(x, y, 31, 24, kind, lit);
     }
   }
-  // 1 階：ロビーの大きな窓と入口
-  for (let k = -9; k <= 9; k++) {
-    const x = COLC + COLP * k - 5.5;
-    if (x + 11 > DOOR.x - 6 && x < DOOR.x + DOOR.w + 6) continue;
-    smallWindow(x, 142.4, 11, 7.6, hash2(k, 11) % 3 === 0 ? 3 : 0, 0);
-  }
-  // 入口：ひさしと扉、十字の看板
-  cx.fillStyle = '#8a8478'; cx.fillRect(DOOR.x - 6, DOOR.y - 2.8, DOOR.w + 12, 1.8);
-  cx.fillStyle = '#6f695e'; cx.fillRect(DOOR.x - 6, DOOR.y - 1.2, DOOR.w + 12, 0.5);
-  cx.fillStyle = '#7e786c'; rr(cx, DOOR.x, DOOR.y, DOOR.w, DOOR.h + 0.01, 0.8); cx.fill();
-  cx.fillStyle = '#939aa0'; cx.fillRect(DOOR.x + 0.9, DOOR.y + 1, DOOR.w / 2 - 1.2, DOOR.h - 1.4); cx.fillRect(DOOR.x + DOOR.w / 2 + 0.3, DOOR.y + 1, DOOR.w / 2 - 1.2, DOOR.h - 1.4);
-  cx.fillStyle = '#cfc9ba'; cx.fillRect(COLC - 4.2, 128, 8.4, 8.4);
-  cx.fillStyle = '#a45c58'; cx.fillRect(COLC - 1, 129, 2, 6.4); cx.fillRect(COLC - 3.2, 131.2, 6.4, 2);
   cx.restore();
 }
 
-// ---- 患者の部屋（窓の中心を原点に、横 ±20・縦 ±14.5）----
-// 患者はずっと寝ている（ゆっくりした呼吸だけ）。結末のクリアだけ、起き上がって窓辺で手を振り、部屋を出る
+// ---- 患者の部屋（窓の中心を原点に、横 ±18・縦 ±13）----
+// 患者は遊んでいるあいだずっと、ベッドで寝ている（横から見て、ゆっくりした呼吸だけ）。結末のクリアだけ、起き上がって窓辺に立ち、葉に手を振って、部屋を出る
 function roomPhase() {
   const ph = winPhase(), W3 = CFG.win;
-  if (ph < 0) return { stand: 0, wave: 0, ax: 0, pa: 1, empty: 0, ph };
-  const stand = smooth((ph - W3.rise) / (W3.wave - W3.rise));
+  if (ph < 0) return { lie: 1, stand: 0, sx: 0, wave: 0, empty: 0, ph };
+  const lie = 1 - smooth((ph - W3.rise) / 0.8);                                          // 寝ている姿（起き上がると消える）
+  const lu = clamp((ph - W3.waveEnd) / (W3.gone - W3.waveEnd), 0, 1);                    // 部屋を出る進み
+  const arrive = smooth((ph - W3.rise - 0.5) / (W3.wave - W3.rise - 0.5));               // ベッドのわきから窓辺へ
+  const stand = smooth((ph - W3.rise - 0.5) / 0.5) * (1 - smooth((lu - 0.5) / 0.5));     // 立っている姿の濃さ
   const wave = smooth((ph - W3.wave) / 0.4) * (1 - smooth((ph - W3.waveEnd) / 0.4));
-  const lu = clamp((ph - W3.waveEnd) / (W3.gone - W3.waveEnd), 0, 1);
-  return { stand, wave, ax: -30 * smooth(lu), pa: 1 - smooth((lu - 0.4) / 0.6), empty: smooth((ph - W3.gone + 0.4) / 0.4), ph, lu };
+  return { lie, stand, sx: lerp(9, 0, arrive) - 30 * smooth(lu), wave, empty: smooth((ph - W3.rise) / 0.6), ph };
 }
 
 function drawRoom(lc, lf) {
   const rp = roomPhase(), vt = V.vt;
   const night = clamp(V.dark / 0.5, 0, 1);
-  const wood = lc('#9a7f66', '#8a6d52', '#14161b');
-  // 壁と腰壁
-  cx.fillStyle = lc('#dcd3bf', '#d3b07c', '#12151b'); cx.fillRect(-21, -15, 42, 30);
-  cx.fillStyle = lc('#cdc4af', '#c1a06c', '#10131a'); cx.fillRect(-21, 4, 42, 11);
-  cx.fillStyle = lc('#bdb49f', '#a98a5c', '#0f1218'); cx.fillRect(-21, 3.7, 42, 0.5);
-  // 壁掛けの時計
-  cx.fillStyle = lc('#efeadd', '#e8d6ae', '#1b1f26'); cx.beginPath(); cx.arc(14.2, -8.6, 2.3, 0, 6.283); cx.fill();
+  const wood = lc('#9a7f66', '#8a6d52', '#14161b'), woodDk = lc('#7d644e', '#6f563f', '#101216');
+  // 壁・腰壁・床
+  cx.fillStyle = lc('#dcd3bf', '#d3b07c', '#12151b'); cx.fillRect(-19, -14, 38, 28);
+  cx.fillStyle = lc('#cdc4af', '#c1a06c', '#10131a'); cx.fillRect(-19, 3.5, 38, 6);
+  cx.fillStyle = lc('#bdb49f', '#a98a5c', '#0f1218'); cx.fillRect(-19, 3.3, 38, 0.5);
+  cx.fillStyle = lc('#b8a68a', '#8f7650', '#0d0f14'); cx.fillRect(-19, 9.4, 38, 5);
+  cx.fillStyle = lc('#a89678', '#7d6644', '#0b0d11'); cx.fillRect(-19, 9.2, 38, 0.4);
+  // 壁掛けの時計と、枕もとの壁の灯り
+  cx.fillStyle = lc('#efeadd', '#e8d6ae', '#1b1f26'); cx.beginPath(); cx.arc(10.5, -8.2, 2.1, 0, 6.283); cx.fill();
   cx.strokeStyle = lc('#6a6256', '#5f5444', '#262a31'); cx.lineWidth = 0.3; cx.stroke();
-  cx.beginPath(); cx.moveTo(14.2, -8.6); cx.lineTo(14.2, -10); cx.moveTo(14.2, -8.6); cx.lineTo(15.2, -8.2); cx.stroke();
-  // ヘッドボードと枕
-  cx.fillStyle = wood; rr(cx, -15.5, -9.5, 31, 20, 1.6); cx.fill();
-  cx.fillStyle = lc('#ebe8e0', '#eddcb8', '#1c2027'); rr(cx, -10.5, -5.6, 21, 8.4, 3.6); cx.fill();
-  cx.fillStyle = 'rgba(70,60,48,0.10)'; rr(cx, -10.5, -1.2, 21, 4, 2); cx.fill();
-  // 寝ている患者
-  const br = Math.sin(vt * 1.25) * 0.5 + 0.5;          // ゆっくりした呼吸
-  const bt = 2.7 + br * 0.14 + rp.empty * 3.4;          // 掛け布団の上の線
-  const sy0 = 1.5 - br * 0.1;
-  const sy = lerp(sy0, -6.3, rp.stand);
-  const blanket = (alpha) => {
-    if (alpha <= 0.01) return;
-    cx.save(); cx.globalAlpha *= alpha;
-    const g = cx.createLinearGradient(0, bt, 0, bt + 12);
-    g.addColorStop(0, lc('#a8bccb', '#a9b4b8', '#161b22')); g.addColorStop(1, lc('#8ca2b5', '#8d9aa0', '#10141a'));
-    cx.fillStyle = g;
-    cx.beginPath(); cx.moveTo(-16, 15);
-    cx.lineTo(-16, bt + 1.6); cx.quadraticCurveTo(-14.5, bt - 0.2, -11, bt + 0.2);
-    cx.quadraticCurveTo(-5, bt - 1.0 - rp.empty * 0, 0, bt + 0.1 - 0.5 * (1 - rp.empty));
-    cx.quadraticCurveTo(6, bt - 0.6, 11, bt + 0.3); cx.quadraticCurveTo(14.5, bt - 0.2, 16, bt + 1.6); cx.lineTo(16, 15); cx.closePath(); cx.fill();
-    // 折り返したシーツ
-    cx.fillStyle = lc('#f1eee7', '#efdfbf', '#1f242b'); rr(cx, -15.2, bt + 0.9, 30.4, 1.5, 0.7); cx.fill();
-    // しわ
-    cx.strokeStyle = 'rgba(60,76,92,0.20)'; cx.lineWidth = 0.35;
-    for (const [a, b2, c] of [[-9, 4.6, -6], [-2, 5.2, 1], [6, 4.8, 9.5], [10.5, 6.8, 13]]) { cx.beginPath(); cx.moveTo(a, bt + b2); cx.quadraticCurveTo((a + c) / 2, bt + b2 + 1.4, c, bt + b2 + 0.4); cx.stroke(); }
-    cx.restore();
-  };
-  blanket(1);   // 立っている間も、うしろにベッドが見える
-  if (rp.pa > 0.01) {
-    cx.save(); cx.globalAlpha *= rp.pa; cx.translate(rp.ax, 0);
-    drawFigure(lc, sy, bt, rp, br);
-    cx.restore();
-  }
-  if (rp.stand < 0.99) blanket(1 - rp.stand);
-  // 枕もとの灯り：夜は温かく、昼はつけない
-  cx.fillStyle = wood; cx.fillRect(12.2, 5.4, 7, 9.5);
-  cx.fillStyle = lc('#cfc7b4', '#f2d08c', '#161a20'); cx.beginPath(); cx.moveTo(14.2, 1.4); cx.lineTo(18.2, 1.4); cx.lineTo(19, 5.4); cx.lineTo(13.4, 5.4); cx.closePath(); cx.fill();
-  const lampA = (0.06 + 0.5 * night) * lf;
+  cx.beginPath(); cx.moveTo(10.5, -8.2); cx.lineTo(10.5, -9.5); cx.moveTo(10.5, -8.2); cx.lineTo(11.4, -7.8); cx.stroke();
+  const lampA = (0.05 + 0.5 * night) * lf;
+  cx.fillStyle = lc('#cfc7b4', '#f2d08c', '#161a20'); cx.beginPath(); cx.moveTo(-13.4, -8.6); cx.lineTo(-9.6, -8.6); cx.lineTo(-10.4, -6); cx.lineTo(-12.6, -6); cx.closePath(); cx.fill();
+  cx.fillStyle = woodDk; cx.fillRect(-12, -6, 0.8, 1.4);
   if (lampA > 0.02) {
-    const gr = cx.createRadialGradient(16.2, 3, 1, 16.2, 3, 17);
+    const gr = cx.createRadialGradient(-11.5, -5.5, 1, -11.5, -4, 17);
     gr.addColorStop(0, 'rgba(255,214,140,' + lampA.toFixed(3) + ')'); gr.addColorStop(1, 'rgba(255,214,140,0)');
-    cx.fillStyle = gr; cx.fillRect(-4, -14, 24, 30);
+    cx.fillStyle = gr; cx.fillRect(-19, -14, 30, 28);
+  }
+  // ベッド（横から）：脚・枠・マットレス、ヘッドボードとフットボード
+  cx.fillStyle = woodDk; cx.fillRect(-16, 6.2, 1, 3.6); cx.fillRect(15, 6.2, 1, 3.6);
+  cx.fillStyle = wood; cx.fillRect(-16.8, 5.2, 33.6, 1.3);
+  cx.fillStyle = wood; rr(cx, -17.6, -6.2, 1.5, 12.4, 0.5); cx.fill();
+  cx.fillStyle = wood; rr(cx, 16.1, -0.4, 1.5, 6.6, 0.5); cx.fill();
+  cx.fillStyle = lc('#f1eee7', '#efdfbf', '#1d2128'); rr(cx, -16.2, 2.2, 32.4, 3.1, 0.8); cx.fill();
+  // 枕
+  const dent = rp.empty * 0.5;
+  cx.fillStyle = lc('#ebe8e0', '#eddcb8', '#1c2027'); rr(cx, -15.8, -0.5 + dent, 8.8, 2.9 - dent, 1.3); cx.fill();
+  const br = Math.sin(vt * 1.25) * 0.5 + 0.5;                      // ゆっくりした呼吸
+  // 寝ている患者（横向きの輪郭。顔は描かない）
+  if (rp.lie > 0.01) { cx.save(); cx.globalAlpha *= rp.lie; drawLying(lc, br); cx.restore(); }
+  drawBlanket(lc, br, rp);
+  if (rp.lie > 0.01) { cx.save(); cx.globalAlpha *= rp.lie; drawLyingArm(lc, br); cx.restore(); }
+  // 起き上がった患者は、窓辺に立つ（正面を向く）
+  if (rp.stand > 0.01) { cx.save(); cx.globalAlpha *= rp.stand; cx.translate(rp.sx, 0); drawStanding(lc, rp); cx.restore(); }
+}
+
+function drawBlanket(lc, br, rp) {
+  const e = rp.empty, k = 1 - 0.78 * e, rise = br * 0.14 * (1 - e);
+  const top = (x, y) => 2.2 - (2.2 - y) * k;               // 山の高さを、起きたあとは低く
+  const g = cx.createLinearGradient(0, -1, 0, 7);
+  g.addColorStop(0, lc('#a8bccb', '#a9b4b8', '#161b22')); g.addColorStop(1, lc('#869cb0', '#88959b', '#10141a'));
+  cx.fillStyle = g;
+  cx.beginPath(); cx.moveTo(-8.8, 3.2);
+  cx.bezierCurveTo(-8.4, top(0, -0.2), -7.2, top(0, -0.8 - rise), -5.4, top(0, -0.9 - rise));        // 胸のふくらみ
+  cx.bezierCurveTo(-3.2, top(0, -0.9 - rise), -2.4, top(0, 0.1), 0, top(0, 0.2));                       // ウエスト
+  cx.bezierCurveTo(2.2, top(0, 0.3), 3.2, top(0, -0.5), 5.4, top(0, -0.6));                             // 腰・ひざ
+  cx.bezierCurveTo(8, top(0, -0.8), 9.6, top(0, -1.0), 12, top(0, -0.8));
+  cx.bezierCurveTo(13.8, top(0, -0.7), 15.2, top(0, 0.3), 15.6, 2.6);                                  // つま先のふくらみ
+  cx.lineTo(15.6, 6.5); cx.quadraticCurveTo(8, 7.2, 0, 6.6); cx.quadraticCurveTo(-5, 7.0, -8.8, 6.4); cx.closePath(); cx.fill();
+  // 折り返したシーツ（胸のあたり）
+  cx.save(); cx.globalAlpha *= 1 - 0.5 * e; cx.fillStyle = lc('#f1eee7', '#efdfbf', '#1f242b');
+  cx.beginPath(); cx.moveTo(-8.7, 2.4); cx.bezierCurveTo(-8.3, top(0, -0.1), -7.1, top(0, -0.7 - rise), -5.4, top(0, -0.8 - rise)); cx.lineTo(-5.6, top(0, -0.8 - rise) + 1.3);
+  cx.bezierCurveTo(-7, top(0, -0.6 - rise) + 1.3, -8.2, top(0, 0.2) + 1.2, -8.6, 3.5); cx.closePath(); cx.fill(); cx.restore();
+  // しわ
+  cx.strokeStyle = 'rgba(60,76,92,0.22)'; cx.lineWidth = 0.3;
+  for (const [a, b2, c] of [[-4, 1.8, -1.2], [0.5, 2.4, 3.6], [6, 2.0, 9.2], [10.5, 2.2, 13.4]]) { cx.beginPath(); cx.moveTo(a, b2); cx.quadraticCurveTo((a + c) / 2, b2 + 1.0, c, b2 + 0.2); cx.stroke(); }
+  if (e > 0.01) {   // めくれた布団のたたみ目
+    cx.strokeStyle = 'rgba(255,255,255,' + (0.35 * e).toFixed(2) + ')'; cx.lineWidth = 0.4;
+    cx.beginPath(); cx.moveTo(-8.4, 2.6); cx.quadraticCurveTo(-6.5, 1.6, -4.5, 2.6); cx.stroke();
   }
 }
 
-// 横になっている（正面から見て、枕に頭をのせた）人。目・口・鼻は描かない。髪・首・肩・病衣の陰影で
-function drawFigure(lc, sy, bt, rp, br) {
+// 寝ている人の頭・首・肩（枕のうえ）。横から見た輪郭。目・口・鼻は描かない
+function drawLying(lc, br) {
   const skin = lc('#d8b79c', '#dfb48a', '#241d1b'), skinSh = lc('#b4917a', '#b88d68', '#17120f');
-  const gown = lc('#c3cfdb', '#d0c8b2', '#1e242d'), gownSh = lc('#98a9ba', '#a39a83', '#141920');
-  const hair = lc('#34292a', '#2f2724', '#0d0c0f');
-  const bottom = lerp(bt + 1.6, 16, rp.stand);
+  const gown = lc('#c3cfdb', '#d0c8b2', '#1e242d'), hair = lc('#34292a', '#2f2724', '#0d0c0f');
+  const hx = -11.6, hy = -1.55 - br * 0.04;
   cx.lineCap = 'round'; cx.lineJoin = 'round';
-  // 腕（上腕と前腕）：寝ているあいだは、体のわきの布団の上
-  const arm = (side, hand, elbow) => {
-    const s = { x: side * 5.1, y: sy + 1.4 };
-    cx.strokeStyle = gown; cx.lineWidth = 2.9; cx.beginPath(); cx.moveTo(s.x, s.y); cx.quadraticCurveTo(elbow.x, elbow.y, hand.x, hand.y - 0.4); cx.stroke();
-    cx.strokeStyle = gownSh; cx.lineWidth = 0.9; cx.globalAlpha *= 0.55;
-    cx.beginPath(); cx.moveTo(s.x + side * 1.0, s.y + 0.6); cx.quadraticCurveTo(elbow.x + side * 1.0, elbow.y, hand.x + side * 0.9, hand.y - 0.2); cx.stroke(); cx.globalAlpha /= 0.55;
-    cx.fillStyle = skin; cx.beginPath(); cx.ellipse(hand.x, hand.y, 1.15, 1.4, side * 0.2, 0, 6.283); cx.fill();
-  };
-  const restL = { x: -7.1, y: bt - 0.2 }, restR = { x: 7.1, y: bt - 0.2 };
-  const stand = rp.stand;
-  const waveH = { x: -9.2 + Math.sin(V.vt * 6.5) * 1.5, y: sy - 1.6 + Math.sin(V.vt * 13) * 0.2 };
-  const handL = { x: lerp(lerp(restL.x, -8.4, stand), waveH.x, rp.wave), y: lerp(lerp(restL.y, sy + 6.6, stand), waveH.y, rp.wave) };
-  const elbL = { x: lerp(-8.2, -10.4, rp.wave), y: lerp(sy + 5.4, sy + 4.4, rp.wave) };
-  arm(-1, handL, elbL);
-  arm(1, { x: lerp(restR.x, 7.4, stand), y: lerp(restR.y, sy + 7, stand) }, { x: 8.2, y: sy + 5.6 });
-  // 体（病衣）
-  const gr = cx.createLinearGradient(-6.4, 0, 6.4, 0); gr.addColorStop(0, gown); gr.addColorStop(0.62, gown); gr.addColorStop(1, gownSh);
-  cx.fillStyle = gr;
-  cx.beginPath(); cx.moveTo(-1.6, sy - 1.0); cx.quadraticCurveTo(-4.3, sy - 0.5, -5.9, sy + 1.1);
-  cx.quadraticCurveTo(-6.5, sy + 2.6, -6.0, sy + 5); cx.lineTo(-5.6, bottom); cx.lineTo(5.6, bottom); cx.lineTo(6.0, sy + 5);
-  cx.quadraticCurveTo(6.5, sy + 2.6, 5.9, sy + 1.1); cx.quadraticCurveTo(4.3, sy - 0.5, 1.6, sy - 1.0); cx.closePath(); cx.fill();
-  cx.fillStyle = skinSh; cx.beginPath(); cx.moveTo(-1.7, sy - 1.0); cx.lineTo(0, sy + 2.5); cx.lineTo(1.7, sy - 1.0); cx.closePath(); cx.fill();   // 襟もとの肌
-  cx.strokeStyle = gownSh; cx.lineWidth = 0.35; cx.beginPath(); cx.moveTo(-1.7, sy - 1.0); cx.lineTo(0, sy + 2.5); cx.lineTo(1.7, sy - 1.0); cx.stroke();
-  cx.beginPath(); cx.moveTo(0, sy + 2.5); cx.lineTo(0.4, bottom); cx.stroke();
-  // 首
-  cx.fillStyle = skinSh; rr(cx, -1.15, sy - 3.3, 2.3, 2.9, 0.8); cx.fill();
-  // 頭（のせた枕のうえ）。顔は描かない。横から光が当たって、片側が陰になる
-  const hx = 0, hy = sy - 5.5;
-  cx.save(); cx.translate(hx, hy); cx.rotate(0.05 + Math.sin(V.vt * 0.5) * 0.01);
-  cx.fillStyle = skin; cx.beginPath(); cx.ellipse(0, 0, 2.1, 2.55, 0, 0, 6.283); cx.fill();
-  cx.fillStyle = skin; cx.beginPath(); cx.ellipse(-2.15, 0.3, 0.5, 0.8, 0, 0, 6.283); cx.ellipse(2.15, 0.3, 0.5, 0.8, 0, 0, 6.283); cx.fill();
-  cx.save(); cx.beginPath(); cx.ellipse(0, 0, 2.1, 2.55, 0, 0, 6.283); cx.clip();
-  const fg = cx.createLinearGradient(-2.1, 0, 2.1, 0); fg.addColorStop(0, 'rgba(255,240,220,0.10)'); fg.addColorStop(0.5, 'rgba(0,0,0,0)'); fg.addColorStop(1, 'rgba(70,44,30,0.28)');
-  cx.fillStyle = fg; cx.fillRect(-2.2, -2.6, 4.4, 5.2); cx.restore();
-  cx.fillStyle = hair;
-  cx.beginPath(); cx.moveTo(-2.35, 0.4); cx.bezierCurveTo(-2.9, -2.4, -1.4, -3.2, 0.1, -3.1); cx.bezierCurveTo(1.8, -3.1, 2.95, -2.2, 2.35, 0.5);
-  cx.bezierCurveTo(2.0, -1.1, 1.0, -1.6, 0, -1.55); cx.bezierCurveTo(-1.1, -1.6, -2.0, -1.0, -2.35, 0.4); cx.closePath(); cx.fill();
-  cx.strokeStyle = 'rgba(255,255,255,0.14)'; cx.lineWidth = 0.3; cx.beginPath(); cx.arc(-0.3, -0.4, 2.6, Math.PI * 1.15, Math.PI * 1.5); cx.stroke();
+  // 肩（病衣）。首は短く
+  cx.fillStyle = gown; cx.beginPath(); cx.ellipse(-8.3, 0.2 - br * 0.05, 2.0, 1.7, 0.1, 0, 6.283); cx.fill();
+  cx.fillStyle = skinSh; rr(cx, -9.9, -1.1, 1.8, 1.3, 0.5); cx.fill();                 // 首（短い）
+  // 頭：横から見た楕円。上を向いている
+  cx.save(); cx.translate(hx, hy); cx.rotate(-0.12);
+  cx.fillStyle = skin; cx.beginPath(); cx.ellipse(0, 0, 2.15, 1.9, 0, 0, 6.283); cx.fill();
+  cx.save(); cx.beginPath(); cx.ellipse(0, 0, 2.15, 1.9, 0, 0, 6.283); cx.clip();
+  const fg = cx.createLinearGradient(0, -1.9, 0, 1.9); fg.addColorStop(0, 'rgba(255,240,220,0.12)'); fg.addColorStop(1, 'rgba(70,44,30,0.30)');
+  cx.fillStyle = fg; cx.fillRect(-2.3, -2, 4.6, 4); cx.restore();
+  cx.fillStyle = skinSh; cx.beginPath(); cx.ellipse(0.1, 0.35, 0.45, 0.65, 0.1, 0, 6.283); cx.fill();      // 耳
+  cx.fillStyle = hair;   // 髪：頭のうしろ（左）と上
+  cx.beginPath(); cx.moveTo(-0.6, -1.95); cx.bezierCurveTo(-2.6, -2.1, -3.0, 0.6, -1.9, 1.6); cx.bezierCurveTo(-1.3, 1.1, -0.9, 0.2, -0.5, -0.5);
+  cx.bezierCurveTo(0.6, -0.8, 1.4, -1.3, 1.9, -1.0); cx.bezierCurveTo(1.4, -1.9, 0.5, -2.1, -0.6, -1.95); cx.closePath(); cx.fill();
   cx.restore();
+}
+// 布団の上に出ている腕（横から）
+function drawLyingArm(lc, br) {
+  const skin = lc('#d8b79c', '#dfb48a', '#241d1b'), gown = lc('#c3cfdb', '#d0c8b2', '#1e242d'), gownSh = lc('#98a9ba', '#a39a83', '#141920');
+  const by = -br * 0.1;
+  cx.lineCap = 'round';
+  cx.strokeStyle = gown; cx.lineWidth = 1.6; cx.beginPath(); cx.moveTo(-7.8, -0.3 + by); cx.quadraticCurveTo(-5.6, -0.7 + by, -3.4, -0.3 + by); cx.stroke();   // 上腕
+  cx.strokeStyle = gownSh; cx.lineWidth = 0.5; cx.beginPath(); cx.moveTo(-7.6, 0.2 + by); cx.quadraticCurveTo(-5.6, -0.1 + by, -3.5, 0.2 + by); cx.stroke();
+  cx.strokeStyle = gown; cx.lineWidth = 1.4; cx.beginPath(); cx.moveTo(-3.4, -0.3 + by); cx.lineTo(-0.6, -0.1 + by); cx.stroke();                                  // 前腕
+  cx.fillStyle = skin; cx.beginPath(); cx.ellipse(0.5, -0.1 + by, 1.0, 0.65, 0.05, 0, 6.283); cx.fill();                                                          // 手
+}
+
+// 立っている人（正面を向く）。等身は 1 頭 ≒ 3.2。首は短く、腕は上腕と前腕。手を振るのは肘から先だけ小さく
+function drawStanding(lc, rp) {
+  const skin = lc('#d8b79c', '#dfb48a', '#241d1b'), skinSh = lc('#b4917a', '#b88d68', '#17120f');
+  const gown = lc('#c3cfdb', '#d0c8b2', '#1e242d'), gownSh = lc('#98a9ba', '#a39a83', '#141920'), hair = lc('#34292a', '#2f2724', '#0d0c0f');
+  const pants = lc('#a9b9c8', '#b4ad9a', '#151a21');
+  const u = 3.2, headY = -10.1, shY = -7.9, waistY = -1.3;
+  cx.lineCap = 'round'; cx.lineJoin = 'round';
+  // 足と脚
+  cx.strokeStyle = pants; cx.lineWidth = 2.5;
+  cx.beginPath(); cx.moveTo(-1.3, 3.5); cx.lineTo(-1.5, 12.2); cx.moveTo(1.3, 3.5); cx.lineTo(1.5, 12.2); cx.stroke();
+  cx.fillStyle = skinSh; cx.fillRect(-2.5, 12.3, 2.0, 0.9); cx.fillRect(0.5, 12.3, 2.0, 0.9);
+  // 体（病衣）：肩から膝のあたりまで
+  const gr = cx.createLinearGradient(-4, 0, 4, 0); gr.addColorStop(0, gown); gr.addColorStop(0.6, gown); gr.addColorStop(1, gownSh);
+  cx.fillStyle = gr;
+  cx.beginPath(); cx.moveTo(-1.2, shY - 0.9); cx.quadraticCurveTo(-3.3, shY - 0.6, -3.9, shY + 0.7);
+  cx.lineTo(-3.4, waistY); cx.lineTo(-3.7, 6.2); cx.lineTo(3.7, 6.2); cx.lineTo(3.4, waistY); cx.lineTo(3.9, shY + 0.7); cx.quadraticCurveTo(3.3, shY - 0.6, 1.2, shY - 0.9); cx.closePath(); cx.fill();
+  cx.fillStyle = skinSh; cx.beginPath(); cx.moveTo(-1.25, shY - 0.9); cx.lineTo(0, shY + 1.5); cx.lineTo(1.25, shY - 0.9); cx.closePath(); cx.fill();
+  cx.strokeStyle = gownSh; cx.lineWidth = 0.3; cx.beginPath(); cx.moveTo(0, shY + 1.5); cx.lineTo(0.2, 6.2); cx.stroke();
+  // 首（短い）と頭
+  cx.fillStyle = skinSh; rr(cx, -0.9, shY - 1.9, 1.8, 1.4, 0.5); cx.fill();
+  cx.fillStyle = skin; cx.beginPath(); cx.ellipse(0, headY, 1.5, 1.8, 0, 0, 6.283); cx.fill();
+  cx.save(); cx.beginPath(); cx.ellipse(0, headY, 1.5, 1.8, 0, 0, 6.283); cx.clip();
+  const fg = cx.createLinearGradient(-1.5, 0, 1.5, 0); fg.addColorStop(0, 'rgba(255,240,220,0.10)'); fg.addColorStop(1, 'rgba(70,44,30,0.26)'); cx.fillStyle = fg; cx.fillRect(-1.6, headY - 1.9, 3.2, 3.8); cx.restore();
+  cx.fillStyle = skin; cx.beginPath(); cx.ellipse(-1.55, headY + 0.2, 0.3, 0.55, 0, 0, 6.283); cx.ellipse(1.55, headY + 0.2, 0.3, 0.55, 0, 0, 6.283); cx.fill();
+  cx.fillStyle = hair; cx.beginPath(); cx.moveTo(-1.65, headY + 0.2); cx.bezierCurveTo(-1.9, headY - 2.3, 1.9, headY - 2.3, 1.65, headY + 0.2);
+  cx.bezierCurveTo(1.3, headY - 0.9, 0.5, headY - 1.2, 0, headY - 1.1); cx.bezierCurveTo(-0.6, headY - 1.2, -1.3, headY - 0.9, -1.65, headY + 0.2); cx.closePath(); cx.fill();
+  // 腕：右（見ている側の右）は体のわきに下ろす
+  const arm = (side, el, hd, thick) => {
+    const sh = { x: side * 3.6, y: shY + 0.8 };
+    cx.strokeStyle = gown; cx.lineWidth = thick; cx.beginPath(); cx.moveTo(sh.x, sh.y); cx.lineTo(el.x, el.y); cx.lineTo(hd.x, hd.y); cx.stroke();
+    cx.fillStyle = skin; cx.beginPath(); cx.ellipse(hd.x + (hd.x - el.x) * 0.12, hd.y + (hd.y - el.y) * 0.12, 0.7, 0.85, 0, 0, 6.283); cx.fill();
+  };
+  arm(1, { x: 4.9, y: shY + 5.0 }, { x: 4.6, y: shY + 9.4 }, 1.8);
+  // 左：手を振るときは、肘をからだの横に置き、前腕だけ小さく左右に振る
+  const w = rp.wave, ang = 0.12 + Math.sin(V.vt * 5.2) * 0.22 * w;
+  const el = { x: lerp(-4.9, -5.6, w), y: lerp(shY + 5.0, shY + 3.2, w) };
+  const fl = 4.0;
+  const hd = { x: lerp(-4.6, el.x + Math.sin(ang) * fl, w), y: lerp(shY + 9.4, el.y - Math.cos(ang) * fl, w) };
+  arm(-1, el, hd, 1.8);
 }
 
 // 窓：ガラスの外から部屋が見える。夜は温かい光。危ないときは、光がかすかに揺らぐ
 function drawWindow() {
-  const night = clamp(V.dark / 0.5, 0, 1), dim = 1 - V.light;
+  const night = clamp(V.dark / 0.5, 0, 1);
   const flick = 1 - 0.14 * V.flick * (0.5 + 0.5 * Math.sin(V.vt * 23) * Math.sin(V.vt * 9.1 + 1));
   const lf = V.light * flick;
   const lc = (d, n, o) => mixc(mixc(d, n, night), o, 1 - lf);
@@ -1063,10 +1090,12 @@ function drawWindow() {
   cx.translate(wcx, wcy);
   drawRoom(lc, lf);
   // ガラスの反射
-  cx.fillStyle = 'rgba(255,255,255,0.055)';
-  cx.beginPath(); cx.moveTo(-14, -15); cx.lineTo(-3, -15); cx.lineTo(-17, 15); cx.lineTo(-28, 15); cx.closePath(); cx.fill();
-  cx.beginPath(); cx.moveTo(0, -15); cx.lineTo(3, -15); cx.lineTo(-11, 15); cx.lineTo(-14, 15); cx.closePath(); cx.fill();
+  cx.fillStyle = 'rgba(255,255,255,0.05)';
+  cx.beginPath(); cx.moveTo(-12, -14); cx.lineTo(-3, -14); cx.lineTo(-15, 14); cx.lineTo(-24, 14); cx.closePath(); cx.fill();
+  cx.beginPath(); cx.moveTo(0, -14); cx.lineTo(2.5, -14); cx.lineTo(-9.5, 14); cx.lineTo(-12, 14); cx.closePath(); cx.fill();
   cx.restore();
+  // 窓の真ん中の縦の桟（引き違い窓の継ぎ目）は、顔が隠れないよう細く・右寄りに
+  cx.fillStyle = frame; cx.fillRect(PW.x + PW.w * 0.78, PW.y, 0.6, PW.h);
   // 敷居
   cx.fillStyle = mixc('#a8a296', '#3a3f48', V.dark * 1.2); cx.fillRect(PW.x - 3, PW.y + PW.h + 1.8, PW.w + 6, 1.8);
   cx.fillStyle = 'rgba(40,36,30,0.18)'; cx.fillRect(PW.x - 3, PW.y + PW.h + 3.6, PW.w + 6, 0.8);

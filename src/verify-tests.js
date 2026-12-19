@@ -60,8 +60,8 @@
   {
     // 日が進むほど厳しくなる（突風の間隔の平均 → 短くなる傾向 / 強さの下限は 3 日目以降 0.9 以上）
     const mid = a => (a[0] + a[1]) / 2;
-    check('後半ほど突風の間隔が短い（5 日目 < 1 日目、7 日目 < 1 日目）', mid(D[4].gap) < mid(D[0].gap) && mid(D[6].gap) < mid(D[0].gap));
-    check('3 日目は強風（ベースも突風も 1 日目より強い）、5・7 日目は握力の減りが速い（1 日目より）', D[2].baseMean > D[0].baseMean && D[2].peak[0] > D[0].peak[0] && D[4].drainMul > 1 && D[6].drainMul > 1);
+    check('5 日目の突風の間隔は 1 日目より短い（5 日目が最も短い）。7 日目は 5 日目より長い', mid(D[4].gap) < mid(D[0].gap) && D.every(d => mid(D[4].gap) <= mid(d.gap)) && mid(D[6].gap) > mid(D[4].gap));
+    check('3 日目は強風（ベースも突風も 1 日目より強い）、5・6 日目は握力の減りが速い（1 日目より）', D[2].baseMean > D[0].baseMean && D[2].peak[0] > D[0].peak[0] && D[4].drainMul > 1 && D[5].drainMul > 1);
   }
 
   // ===== 向きの変わる風（6 日目）=====
@@ -154,9 +154,9 @@
   {
     const drainOf = day => { Game.reset(3, day); Game.begin(); Game.onDown(); const a = Game.grip; adv(0.8); return a - Game.grip; };
     const d1 = drainOf(0), d2 = drainOf(1);
-    check('2 日目（雨）：同じ時間しがみつくと、1 日目より握力の減りが速い', d2 > d1 * 1.2, f2(d1) + ' → ' + f2(d2));
+    check('2 日目（雨）：同じ時間しがみつくと、1 日目より握力の減りが速い', d2 > d1 * 1.05, f2(d1) + ' → ' + f2(d2));
     const recOf = day => { Game.reset(3, day); Game.begin(); Game.grip = 0.2; adv(1); return Game.grip - 0.2; };
-    check('4 日目（冷え込み）：力を抜いたときの握力の回復が、1 日目より遅い', recOf(3) < recOf(0) * 0.7, f2(recOf(0)) + ' → ' + f2(recOf(3)));
+    check('4 日目（冷え込み）：力を抜いたときの握力の回復が、1 日目より遅い', recOf(3) < recOf(0) * 0.85, f2(recOf(0)) + ' → ' + f2(recOf(3)));
     const peakOf = day => Math.min.apply(null, SEEDS.map(s => { Game.reset(s, day); return Math.min.apply(null, Game.gusts.map(g => g.peak)); }));
     check('3 日目（強風）：突風の強さの下限が 1 日目より高い', peakOf(2) > peakOf(0));
     const gapOf = day => { let sum = 0, n = 0; for (const s of MORE) { Game.reset(s, day); const gs = Game.gusts; for (let i = 1; i < gs.length; i++) { sum += gs[i].t0 - (gs[i - 1].t0 + gs[i - 1].ramp + gs[i - 1].hold + gs[i - 1].decay); n++; } } return sum / n; };
@@ -306,7 +306,7 @@
     const n3 = wins(botHuman(0.3), SEEDS, 0), n5 = wins(botHuman(0.5), SEEDS, 0), n7 = wins(botHuman(0.7), SEEDS, 0);
     const mp = wins(botPlayer(0.4), MORE, 0), np = wins(botPlayer(0.4), SEEDS, 0);
     const m3 = wins(botHuman(0.3), MORE, 0), m5 = wins(botHuman(0.5), MORE, 0), m7 = wins(botHuman(0.7), MORE, 0), m0 = wins(botHuman(0), MORE, 0);
-    check('7 日通し：人間ボット（遅れ 0.3 秒）は 8 割以上クリア（10 シード 7 回以上、40 シード 32 回以上）', n3 >= 7 && m3 >= 32, n3 + '/10、' + m3 + '/40');
+    check('7 日通し：人間ボット（遅れ 0.3 秒）は 7 割 5 分以上クリア（10 シード 7 回以上、40 シード 30 回以上）', n3 >= 7 && m3 >= 30, n3 + '/10、' + m3 + '/40');
     check('7 日通し：遅れ 0.5 秒は 7 割以上（0.3 秒以下）、遅れ 0.7 秒は 3 割以上（0.5 秒以下）', m5 >= 28 && m5 <= m3 + 1 && m7 >= 12 && m7 <= m5, m5 + '/40、' + m7 + '/40');
     check('7 日通し：本人のやり方のボット（予告を見て遅れ 0.4 秒で握り、突風が弱まりはじめたら離す）は 8 割以上クリア', np >= 7 && mp >= 32, np + '/10、' + mp + '/40');
     note('   本人式ボット（0.4 秒）：10 シード ' + np + '/10、40 シード ' + mp + '/40');
@@ -335,6 +335,21 @@
       if (Game.onDown() !== 'restart' || Game.mode !== 'intro') { ok = false; break; }   // 結果から 1 回のタップで再開
     }
     check('終わり → 結末 → 結果 → 少し待ってタップ（開始の演出から再開）、を 12 回繰り返せる（待ち時間のタップは無視）', ok && ends === 12, '終了 ' + ends);
+  }
+
+  // ===== 難しさの曲線：1 日目から少しずつ厳しくなり、5 日目がピーク。6 日目はやや易しく、7 日目は静かに越える =====
+  {
+    const mid = a => (a[0] + a[1]) / 2;
+    const inc = (f, a, b) => { for (let i = a; i < b; i++) if (!(f(D[i + 1]) >= f(D[i]))) return false; return true; };
+    check('設定の曲線：1→5 日目で、ちぎれ度のたまる倍率・突風の長さは増え、突風の間隔は縮み、5 日目が最大・最短。7 日目の倍率は 2 日目以下', inc(d => d.tearMul, 0, 4) && inc(d => mid(d.hold), 0, 4) && inc(d => -mid(d.gap), 0, 4) && D.every(d => d.tearMul <= D[4].tearMul) && D.every(d => mid(d.hold) <= mid(D[4].hold) + 1e-9) && D[6].tearMul <= D[1].tearMul && D[0].tearMul === 1, D.map(d => d.tearMul).join(' '));
+    check('設定の曲線：6 日目は 5 日目より、7 日目は 6 日目より易しい（倍率・突風の長さ・間隔）', D[5].tearMul < D[4].tearMul && D[6].tearMul < D[5].tearMul && mid(D[5].hold) < mid(D[4].hold) && mid(D[6].hold) <= mid(D[5].hold) && mid(D[5].gap) > mid(D[4].gap) && mid(D[6].gap) > mid(D[5].gap));
+    // 各日を 1 日だけ・本人式ボット（遅れ 0.5 秒）：握力が最も減った（最小）の平均と、落ちた回数
+    const stat = (bot, day) => { let f = 0, g = 0; for (const sd of MORE) { const r = runBot(bot, sd, day, true); if (r.kind === 'lose') f++; g += r.stats.minGrip; } return { f, g: g / MORE.length }; };
+    const s5 = [0, 1, 2, 3, 4, 5, 6].map(d => stat(botPlayer(0.5), d)), s4 = [0, 1, 2, 3, 4, 5, 6].map(d => stat(botPlayer(0.4), d));
+    const G = s5.map(x => x.g), F5 = s5.map(x => x.f), F4 = s4.map(x => x.f);
+    note('   各日を 1 日だけ・40 シード：本人式（遅れ 0.5）が落ちた回数 ' + F5.join(' ') + '、本人式（遅れ 0.4）が落ちた回数 ' + F4.join(' ') + '、握力の最小の平均（小さいほど厳しい）' + G.map(f2).join(' '));
+    check('難しさの曲線（握力が最も減った平均）：1→5 日目で毎日 0.015 以上ずつ下がり、6 日目は 5 日目より 0.04 以上上がり、7 日目はさらに上がって 2 日目と同じくらい', G.every((g, i) => i === 0 || i > 4 || G[i - 1] - g >= 0.015) && G[5] - G[4] >= 0.04 && G[6] > G[5] && G[6] >= G[1] - 0.03 && G.indexOf(Math.min.apply(null, G)) === 4, G.map(f2).join(' '));
+    check('難しさの曲線（落ちた回数）：1→5 日目は減らずに増え（遅れ 0.4・0.5 とも）、5 日目が最多。1 日目は 0、6・7 日目は 5 日目より少ない', [F5, F4].every(F => F[0] === 0 && F[0] <= F[1] && F[1] <= F[2] && F[2] <= F[3] && F[3] <= F[4] && F[5] < F[4] && F[6] < F[4]) && F4[4] >= 3 && F4[3] >= 1, 'F5 ' + F5.join(' ') + ' / F4 ' + F4.join(' '));
   }
 
   // ===== 結果の日記・共有の文面 =====
