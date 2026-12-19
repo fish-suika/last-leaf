@@ -116,7 +116,7 @@ function drawRoom(lc, lf) {
 }
 
 function drawBlanket(lc, br, rp) {
-  const e = rp.empty, k = 1 - 0.78 * e, rise = br * 0.14 * (1 - e);
+  const e = rp.empty, k = (1 - 0.78 * e) * 0.82, rise = br * 0.12 * (1 - e);
   const top = (x, y) => 2.2 - (2.2 - y) * k;               // 山の高さを、起きたあとは低く
   const g = cx.createLinearGradient(0, -1, 0, 7);
   g.addColorStop(0, lc('#a8bccb', '#a9b4b8', '#161b22')); g.addColorStop(1, lc('#869cb0', '#88959b', '#10141a'));
@@ -148,12 +148,12 @@ function drawLying(lc, br) {
   const hx = -11.6, hy = -1.55 - br * 0.04;
   cx.lineCap = 'round'; cx.lineJoin = 'round';
   // 肩（病衣）。首は短く
-  cx.fillStyle = gown; cx.beginPath(); cx.ellipse(-8.3, 0.2 - br * 0.05, 2.0, 1.7, 0.1, 0, 6.283); cx.fill();
+  cx.fillStyle = gown; cx.beginPath(); cx.ellipse(-8.4, 0.3 - br * 0.05, 1.6, 1.3, 0.1, 0, 6.283); cx.fill();
   cx.fillStyle = skinSh; rr(cx, -9.9, -1.1, 1.8, 1.3, 0.5); cx.fill();                 // 首（短い）
   // 頭：横から見た楕円。上を向いている
   cx.save(); cx.translate(hx, hy); cx.rotate(-0.12);
-  cx.fillStyle = skin; cx.beginPath(); cx.ellipse(0, 0, 2.15, 1.9, 0, 0, 6.283); cx.fill();
-  cx.save(); cx.beginPath(); cx.ellipse(0, 0, 2.15, 1.9, 0, 0, 6.283); cx.clip();
+  cx.fillStyle = skin; cx.beginPath(); cx.ellipse(0, 0, 2.0, 1.75, 0, 0, 6.283); cx.fill();
+  cx.save(); cx.beginPath(); cx.ellipse(0, 0, 2.0, 1.75, 0, 0, 6.283); cx.clip();
   const fg = cx.createLinearGradient(0, -1.9, 0, 1.9); fg.addColorStop(0, 'rgba(255,240,220,0.12)'); fg.addColorStop(1, 'rgba(70,44,30,0.30)');
   cx.fillStyle = fg; cx.fillRect(-2.3, -2, 4.6, 4); cx.restore();
   cx.fillStyle = skinSh; cx.beginPath(); cx.ellipse(0.1, 0.35, 0.45, 0.65, 0.1, 0, 6.283); cx.fill();      // 耳
@@ -167,9 +167,9 @@ function drawLyingArm(lc, br) {
   const skin = lc('#d8b79c', '#dfb48a', '#241d1b'), gown = lc('#c3cfdb', '#d0c8b2', '#1e242d'), gownSh = lc('#98a9ba', '#a39a83', '#141920');
   const by = -br * 0.1;
   cx.lineCap = 'round';
-  cx.strokeStyle = gown; cx.lineWidth = 1.6; cx.beginPath(); cx.moveTo(-7.8, -0.3 + by); cx.quadraticCurveTo(-5.6, -0.7 + by, -3.4, -0.3 + by); cx.stroke();   // 上腕
+  cx.strokeStyle = gown; cx.lineWidth = 1.25; cx.beginPath(); cx.moveTo(-7.8, -0.3 + by); cx.quadraticCurveTo(-5.6, -0.7 + by, -3.4, -0.3 + by); cx.stroke();   // 上腕
   cx.strokeStyle = gownSh; cx.lineWidth = 0.5; cx.beginPath(); cx.moveTo(-7.6, 0.2 + by); cx.quadraticCurveTo(-5.6, -0.1 + by, -3.5, 0.2 + by); cx.stroke();
-  cx.strokeStyle = gown; cx.lineWidth = 1.4; cx.beginPath(); cx.moveTo(-3.4, -0.3 + by); cx.lineTo(-0.6, -0.1 + by); cx.stroke();                                  // 前腕
+  cx.strokeStyle = gown; cx.lineWidth = 1.1; cx.beginPath(); cx.moveTo(-3.4, -0.3 + by); cx.lineTo(-0.6, -0.1 + by); cx.stroke();                                  // 前腕
   cx.fillStyle = skin; cx.beginPath(); cx.ellipse(0.5, -0.1 + by, 1.0, 0.65, 0.05, 0, 6.283); cx.fill();                                                          // 手
 }
 
@@ -178,40 +178,43 @@ function drawStanding(lc, rp) {
   const skin = lc('#d8b79c', '#dfb48a', '#241d1b'), skinSh = lc('#b4917a', '#b88d68', '#17120f');
   const gown = lc('#c3cfdb', '#d0c8b2', '#1e242d'), gownSh = lc('#98a9ba', '#a39a83', '#141920'), hair = lc('#34292a', '#2f2724', '#0d0c0f');
   const pants = lc('#a9b9c8', '#b4ad9a', '#151a21');
-  const u = 3.2, headY = -10.1, shY = -7.9, waistY = -1.3;
+  const headY = -10.1, shY = -7.9, waistY = -1.3;
+  cx.save();
+  cx.translate(0, 12.3); cx.scale(0.7, 0.7); cx.translate(0, -12.3);     // 窓の高さの 6〜7 割ほどの背丈（足は床のまま）
   cx.lineCap = 'round'; cx.lineJoin = 'round';
-  // 足と脚
-  cx.strokeStyle = pants; cx.lineWidth = 2.5;
-  cx.beginPath(); cx.moveTo(-1.3, 3.5); cx.lineTo(-1.5, 12.2); cx.moveTo(1.3, 3.5); cx.lineTo(1.5, 12.2); cx.stroke();
-  cx.fillStyle = skinSh; cx.fillRect(-2.5, 12.3, 2.0, 0.9); cx.fillRect(0.5, 12.3, 2.0, 0.9);
-  // 体（病衣）：肩から膝のあたりまで
-  const gr = cx.createLinearGradient(-4, 0, 4, 0); gr.addColorStop(0, gown); gr.addColorStop(0.6, gown); gr.addColorStop(1, gownSh);
+  // 足と脚（細め）
+  cx.strokeStyle = pants; cx.lineWidth = 1.7;
+  cx.beginPath(); cx.moveTo(-1.0, 3.5); cx.lineTo(-1.2, 12.2); cx.moveTo(1.0, 3.5); cx.lineTo(1.2, 12.2); cx.stroke();
+  cx.fillStyle = skinSh; cx.fillRect(-2.1, 12.3, 1.7, 0.9); cx.fillRect(0.4, 12.3, 1.7, 0.9);
+  // 体（病衣）：肩は狭くなで肩、胴は細く、すそはゆったり
+  const gr = cx.createLinearGradient(-3.4, 0, 3.4, 0); gr.addColorStop(0, gown); gr.addColorStop(0.6, gown); gr.addColorStop(1, gownSh);
   cx.fillStyle = gr;
-  cx.beginPath(); cx.moveTo(-1.2, shY - 0.9); cx.quadraticCurveTo(-3.3, shY - 0.6, -3.9, shY + 0.7);
-  cx.lineTo(-3.4, waistY); cx.lineTo(-3.7, 6.2); cx.lineTo(3.7, 6.2); cx.lineTo(3.4, waistY); cx.lineTo(3.9, shY + 0.7); cx.quadraticCurveTo(3.3, shY - 0.6, 1.2, shY - 0.9); cx.closePath(); cx.fill();
-  cx.fillStyle = skinSh; cx.beginPath(); cx.moveTo(-1.25, shY - 0.9); cx.lineTo(0, shY + 1.5); cx.lineTo(1.25, shY - 0.9); cx.closePath(); cx.fill();
-  cx.strokeStyle = gownSh; cx.lineWidth = 0.3; cx.beginPath(); cx.moveTo(0, shY + 1.5); cx.lineTo(0.2, 6.2); cx.stroke();
+  cx.beginPath(); cx.moveTo(-1.0, shY - 0.8); cx.quadraticCurveTo(-2.3, shY - 0.3, -2.9, shY + 1.0);
+  cx.lineTo(-2.3, waistY); cx.lineTo(-3.4, 6.2); cx.lineTo(3.4, 6.2); cx.lineTo(2.3, waistY); cx.lineTo(2.9, shY + 1.0); cx.quadraticCurveTo(2.3, shY - 0.3, 1.0, shY - 0.8); cx.closePath(); cx.fill();
+  cx.fillStyle = skinSh; cx.beginPath(); cx.moveTo(-1.05, shY - 0.8); cx.lineTo(0, shY + 1.4); cx.lineTo(1.05, shY - 0.8); cx.closePath(); cx.fill();
+  cx.strokeStyle = gownSh; cx.lineWidth = 0.3; cx.beginPath(); cx.moveTo(0, shY + 1.4); cx.lineTo(0.2, 6.2); cx.stroke();
   // 首（短い）と頭
-  cx.fillStyle = skinSh; rr(cx, -0.9, shY - 1.9, 1.8, 1.4, 0.5); cx.fill();
-  cx.fillStyle = skin; cx.beginPath(); cx.ellipse(0, headY, 1.5, 1.8, 0, 0, 6.283); cx.fill();
-  cx.save(); cx.beginPath(); cx.ellipse(0, headY, 1.5, 1.8, 0, 0, 6.283); cx.clip();
-  const fg = cx.createLinearGradient(-1.5, 0, 1.5, 0); fg.addColorStop(0, 'rgba(255,240,220,0.10)'); fg.addColorStop(1, 'rgba(70,44,30,0.26)'); cx.fillStyle = fg; cx.fillRect(-1.6, headY - 1.9, 3.2, 3.8); cx.restore();
-  cx.fillStyle = skin; cx.beginPath(); cx.ellipse(-1.55, headY + 0.2, 0.3, 0.55, 0, 0, 6.283); cx.ellipse(1.55, headY + 0.2, 0.3, 0.55, 0, 0, 6.283); cx.fill();
-  cx.fillStyle = hair; cx.beginPath(); cx.moveTo(-1.65, headY + 0.2); cx.bezierCurveTo(-1.9, headY - 2.3, 1.9, headY - 2.3, 1.65, headY + 0.2);
-  cx.bezierCurveTo(1.3, headY - 0.9, 0.5, headY - 1.2, 0, headY - 1.1); cx.bezierCurveTo(-0.6, headY - 1.2, -1.3, headY - 0.9, -1.65, headY + 0.2); cx.closePath(); cx.fill();
-  // 腕：右（見ている側の右）は体のわきに下ろす
+  cx.fillStyle = skinSh; rr(cx, -0.75, shY - 1.8, 1.5, 1.3, 0.5); cx.fill();
+  cx.fillStyle = skin; cx.beginPath(); cx.ellipse(0, headY, 1.4, 1.75, 0, 0, 6.283); cx.fill();
+  cx.save(); cx.beginPath(); cx.ellipse(0, headY, 1.4, 1.75, 0, 0, 6.283); cx.clip();
+  const fg = cx.createLinearGradient(-1.4, 0, 1.4, 0); fg.addColorStop(0, 'rgba(255,240,220,0.10)'); fg.addColorStop(1, 'rgba(70,44,30,0.26)'); cx.fillStyle = fg; cx.fillRect(-1.5, headY - 1.9, 3, 3.8); cx.restore();
+  cx.fillStyle = skin; cx.beginPath(); cx.ellipse(-1.45, headY + 0.2, 0.3, 0.5, 0, 0, 6.283); cx.ellipse(1.45, headY + 0.2, 0.3, 0.5, 0, 0, 6.283); cx.fill();
+  cx.fillStyle = hair; cx.beginPath(); cx.moveTo(-1.55, headY + 0.2); cx.bezierCurveTo(-1.8, headY - 2.3, 1.8, headY - 2.3, 1.55, headY + 0.2);
+  cx.bezierCurveTo(1.2, headY - 0.9, 0.5, headY - 1.2, 0, headY - 1.1); cx.bezierCurveTo(-0.6, headY - 1.2, -1.2, headY - 0.9, -1.55, headY + 0.2); cx.closePath(); cx.fill();
+  // 腕（細い）
   const arm = (side, el, hd, thick) => {
-    const sh = { x: side * 3.6, y: shY + 0.8 };
+    const sh = { x: side * 2.7, y: shY + 1.0 };
     cx.strokeStyle = gown; cx.lineWidth = thick; cx.beginPath(); cx.moveTo(sh.x, sh.y); cx.lineTo(el.x, el.y); cx.lineTo(hd.x, hd.y); cx.stroke();
-    cx.fillStyle = skin; cx.beginPath(); cx.ellipse(hd.x + (hd.x - el.x) * 0.12, hd.y + (hd.y - el.y) * 0.12, 0.7, 0.85, 0, 0, 6.283); cx.fill();
+    cx.fillStyle = skin; cx.beginPath(); cx.ellipse(hd.x + (hd.x - el.x) * 0.12, hd.y + (hd.y - el.y) * 0.12, 0.6, 0.75, 0, 0, 6.283); cx.fill();
   };
-  arm(1, { x: 4.9, y: shY + 5.0 }, { x: 4.6, y: shY + 9.4 }, 1.8);
+  arm(1, { x: 3.6, y: shY + 5.0 }, { x: 3.4, y: shY + 9.4 }, 1.3);
   // 左：手を振るときは、肘をからだの横に置き、前腕だけ小さく左右に振る
   const w = rp.wave, ang = 0.12 + Math.sin(V.vt * 5.2) * 0.22 * w;
-  const el = { x: lerp(-4.9, -5.6, w), y: lerp(shY + 5.0, shY + 3.2, w) };
-  const fl = 4.0;
-  const hd = { x: lerp(-4.6, el.x + Math.sin(ang) * fl, w), y: lerp(shY + 9.4, el.y - Math.cos(ang) * fl, w) };
-  arm(-1, el, hd, 1.8);
+  const el = { x: lerp(-3.6, -4.4, w), y: lerp(shY + 5.0, shY + 3.4, w) };
+  const fl = 4.2;
+  const hd = { x: lerp(-3.4, el.x + Math.sin(ang) * fl, w), y: lerp(shY + 9.4, el.y - Math.cos(ang) * fl, w) };
+  arm(-1, el, hd, 1.3);
+  cx.restore();
 }
 
 // 窓：ガラスの外から部屋が見える。夜は温かい光。危ないときは、光がかすかに揺らぐ
