@@ -365,7 +365,7 @@
       'max ' + Math.max.apply(null, all.map(d => Math.max.apply(null, d.lines.map(l => Math.max.apply(null, l.map(p => p.length)))))));
     check('日記：結果が無くても落ちない（既定は 1 日目の失敗）', Diary.make(null).kind === 'lose' && Diary.shareText(null).includes('1日目'));
     const st = ds.map(d => 0), sts = [0, 1, 2, 3, 4, 5, 6].map(i => Diary.shareText({ kind: 'lose', day: i })), sw = Diary.shareText({ kind: 'win', day: 6 });
-    check('共有の文面：日記に合わせた短い 1 文＋#最後の一葉。URL は含めない・全部で 60 字以内', sts.concat([sw]).every(x => x.includes('#最後の一葉') && !/https?:/.test(x) && x.length <= 60) && sts[2].startsWith('3日目 強風の日。') && sw.startsWith('退院の日。7日間'), sts[2] + ' / ' + sw);
+    check('共有の文面：日記に合わせた短い 1 文＋#窓の外の一葉。URL は含めない・全部で 60 字以内', sts.concat([sw]).every(x => x.includes('#窓の外の一葉') && !/https?:/.test(x) && x.length <= 60) && sts[2].startsWith('3日目 強風の日。') && sw.startsWith('退院の日。7日間'), sts[2] + ' / ' + sw);
     check('共有の URL は https://fish-suika.github.io/last-leaf/', Diary.sharePayload({ kind: 'lose', day: 0 }).url === 'https://fish-suika.github.io/last-leaf/');
     const iu = Diary.intentUrl({ kind: 'lose', day: 4 }), q = new URL(iu);
     check('X の投稿画面の URL：x.com/intent/post に text と url（エンコード済み）', q.origin === 'https://x.com' && q.pathname === '/intent/post' && q.searchParams.get('text') === Diary.shareText({ kind: 'lose', day: 4 }) && q.searchParams.get('url') === Diary.URL, iu.slice(0, 80));

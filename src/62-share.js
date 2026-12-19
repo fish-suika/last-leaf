@@ -35,7 +35,7 @@ function diaryCanvas(result) {
   g.restore();
   g.restore();
   g.fillStyle = 'rgba(60,50,40,0.75)'; g.font = '34px ' + MINCHO; g.textAlign = 'right';
-  g.fillText('最後の一葉（仮）', W0 - 90, H0 - 60);
+  g.fillText('窓の外の一葉', W0 - 90, H0 - 60);
   return c;
 }
 

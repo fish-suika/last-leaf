@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>最後の一葉（仮）</title>
-<meta name="description" content="木に残った最後の一葉になって、風に飛ばされないように耐える。長押しでしがみつく、離して力を抜く。">
+<title>窓の外の一葉</title>
+<meta name="description" content="病院の窓の外、木に残った最後の一枚の葉になって、風に飛ばされないように耐える。長押しでしがみつく、離して力を抜く。">
 <meta property="og:type" content="website">
-<meta property="og:title" content="最後の一葉（仮）">
-<meta property="og:description" content="木に残った最後の一葉になって、風に飛ばされないように耐える。長押しでしがみつく、離して力を抜く。">
+<meta property="og:title" content="窓の外の一葉">
+<meta property="og:description" content="病院の窓の外、木に残った最後の一枚の葉になって、風に飛ばされないように耐える。長押しでしがみつく、離して力を抜く。">
 <meta property="og:url" content="https://fish-suika.github.io/last-leaf/">
 <meta name="twitter:card" content="summary">
 <style>
@@ -67,7 +67,7 @@ body{display:flex;align-items:safe center;justify-content:safe center}
 <body>
 <canvas id="cv"></canvas>
 <div id="stage">
-  <div id="readyT" class="sky">最後の一葉</div>
+  <div id="readyT" class="sky">窓の外の一葉</div>
   <div id="readyS" class="gr sub">タップではじめる</div>
   <div id="dayT" class="sky"></div>
   <div id="diary" class="diary"><div id="dHead"></div><div id="dBody"></div><div id="dFoot"><span id="dHint">タップでもう一度</span><button id="shareBtn" type="button">Xで共有</button></div></div>
@@ -350,7 +350,7 @@ Game.reset(CFG.seed, 0);
 // 画面を使わない部分。verify でも回す。1 行は「言葉のまとまり」の配列（まとまりの途中では改行しない）
 const Diary = {
   URL: 'https://fish-suika.github.io/last-leaf/',
-  TAG: '#最後の一葉',
+  TAG: '#窓の外の一葉',
   // 日記の日付の見出しに使う、その日の呼び名（0 始まりの日の番号で引く）
   dayNames: ['そよ風の日', '雨の日', '強風の日', '冷え込む日', '嵐の夜', '木枯らしの日', '初雪の朝'],
   // 飛ばされた日の、2 つめの文（その日の天気に合わせる）
@@ -1421,7 +1421,7 @@ function diaryCanvas(result) {
   g.restore();
   g.restore();
   g.fillStyle = 'rgba(60,50,40,0.75)'; g.font = '34px ' + MINCHO; g.textAlign = 'right';
-  g.fillText('最後の一葉（仮）', W0 - 90, H0 - 60);
+  g.fillText('窓の外の一葉', W0 - 90, H0 - 60);
   return c;
 }
 
