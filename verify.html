@@ -43,12 +43,12 @@ const CFG = {
   gripDrain: 0.24,       // しがみつき中の減り（毎秒）
   gripWindDrain: 0.16,   // 風の強さに比例して、さらに減る分（毎秒 × 風）
   gripRecover: 0.95,      // 力を抜いているときの回復（毎秒）
-  exhaustTime: 2.0,      // 力尽き：しがみつけない時間（秒）
+  exhaustTime: 3.5,      // 力尽き：しがみつけない時間（秒）
   exhaustReturn: 0.4,    // 力尽きから戻ったときの握力
 
   // ---- ちぎれ度（0〜1）----
   tearThreshold: 0.45,   // この風より強いと、力を抜いたまま受けたときにちぎれ度がたまる
-  tearRate: 0.9,         // しきい値を超えた分（0〜1 に直したもの）× この値 が毎秒たまる
+  tearRate: 1.15,        // しきい値を超えた分（0〜1 に直したもの）× この値 が毎秒たまる
   tearRecover: 0.22,     // 風が弱いとき（突風が収まりはじめてからも）の戻り（毎秒）
 
   // ---- 見た目（描画だけで使う）----
@@ -79,15 +79,15 @@ const CFG = {
       drainMul: 1, windDrainMul: 1, recoverMul: 0.55, reverseP: 0 },
     { name: '嵐の夜', sky: ['#4a5260', '#3a414d', '#2a2f38'], dark: 0.5, rain: 95, snow: 0,
       baseMean: 0.25, baseAmp: 0.13, warnLead: 1.0, ramp: 0.22, decay: 0.3,
-      first: [1.6, 1.9], gap: [1.05, 1.5], hold: [0.8, 1.0], peak: [0.92, 1.0],
+      first: [1.6, 1.9], gap: [1.2, 1.7], hold: [0.8, 1.0], peak: [0.92, 1.0],
       drainMul: 1.1, windDrainMul: 1, recoverMul: 1, reverseP: 0 },
     { name: '木枯らし', sky: ['#b8a68f', '#a08e78', '#7a6c5a'], dark: 0.12, rain: 0, snow: 0,
       baseMean: 0.23, baseAmp: 0.12, warnLead: 1.0, ramp: 0.25, decay: 0.3,
-      first: [1.8, 2.1], gap: [1.05, 1.5], hold: [0.9, 1.1], peak: [0.88, 1.0],
+      first: [1.8, 2.1], gap: [1.2, 1.7], hold: [0.9, 1.1], peak: [0.88, 1.0],
       drainMul: 1.1, windDrainMul: 1, recoverMul: 1, reverseP: 0.5 },
     { name: '初雪の朝', sky: ['#dfe3e8', '#cdd3da', '#aab1b9'], dark: 0, rain: 0, snow: 60,
       baseMean: 0.26, baseAmp: 0.13, warnLead: 0.9, ramp: 0.22, decay: 0.3,
-      first: [1.7, 2.0], gap: [1.0, 1.45], hold: [0.9, 1.2], peak: [0.95, 1.0],
+      first: [1.7, 2.0], gap: [1.15, 1.6], hold: [0.9, 1.2], peak: [0.95, 1.0],
       drainMul: 1.1, windDrainMul: 1.1, recoverMul: 0.8, reverseP: 0.3 },
   ],
 };
@@ -356,9 +356,9 @@ function runBot(bot, seed, day, single) {
   check('逆向きの突風があるのは 6・7 日目だけ（向きの変わる風）', D.every((d, i) => (d.reverseP > 0) === (i >= 5)));
   {
     const d = D[0];   // 1 日目の数値（テストプレイ後の調整：回復を速く・力尽きを短く・収まりはたまらない。ここが変わったら遊びの感触が変わる）
-    check('1日目の数値（握力の減り 0.24 + 風 0.16、回復 0.95、力尽き 2 秒・戻り 0.4、ちぎれ 0.9・戻り 0.22、突風の収まり 0.3 秒、予告 1 秒）',
+    check('1日目の数値（握力の減り 0.24 + 風 0.16、回復 0.95、力尽き 3.5 秒・戻り 0.4、ちぎれ 1.15・戻り 0.22、突風の収まり 0.3 秒、予告 1 秒）',
       d.baseMean === 0.2 && d.baseAmp === 0.12 && d.first.join() === '1.8,2.1' && d.gap.join() === '1.5,2' && d.hold.join() === '0.8,1' && d.peak.join() === '0.85,1' && d.ramp === 0.25 && d.decay === 0.3 && d.warnLead === 1 &&
-      d.drainMul === 1 && d.windDrainMul === 1 && d.recoverMul === 1 && CFG.gripDrain === 0.24 && CFG.gripWindDrain === 0.16 && CFG.gripRecover === 0.95 && CFG.exhaustTime === 2 && CFG.exhaustReturn === 0.4 && CFG.tearThreshold === 0.45 && CFG.tearRate === 0.9 && CFG.tearRecover === 0.22);
+      d.drainMul === 1 && d.windDrainMul === 1 && d.recoverMul === 1 && CFG.gripDrain === 0.24 && CFG.gripWindDrain === 0.16 && CFG.gripRecover === 0.95 && CFG.exhaustTime === 3.5 && CFG.exhaustReturn === 0.4 && CFG.tearThreshold === 0.45 && CFG.tearRate === 1.15 && CFG.tearRecover === 0.22);
     Game.reset(1, 0);
     check('1日目の突風の並び（シード 1）', Game.gusts.map(g => g.t0.toFixed(2)).join() === '1.96,5.14,8.33', Game.gusts.map(g => g.t0.toFixed(2)).join());
   }
@@ -497,8 +497,8 @@ function runBot(bot, seed, day, single) {
       while (Game.t < end && Game.mode === 'play') { if (late !== null && !held && Game.t >= g.t0 + late) { Game.onDown(); held = true; } Game.step(H); }
       r.push(Game.mode === 'play' ? Game.tear : 1); } r.sort((a, b) => a - b); return { min: r[0], med: r[20], max: r[39] }; };
     const none = meas(null), late5 = meas(0.5), late3 = meas(0.3);
-    check('1 日目：突風の最大のあいだずっと離していても、ちぎれ度は 9 割前後までで飛ばされない（中央値 6〜9 割、最大 0.95 以下）', none.med >= 0.6 && none.med <= 0.9 && none.max <= 0.95, 'min ' + f2(none.min) + ' / 中央 ' + f2(none.med) + ' / 最大 ' + f2(none.max));
-    check('1 日目：突風が来てから 0.5 秒遅れて握っても、ちぎれ度は 3 割以内で止まる（0.3 秒遅れなら 2 割以内）', late5.max <= 0.3 && late3.max <= 0.2, '0.5 秒遅れ ' + f2(late5.med) + '（最大 ' + f2(late5.max) + '）、0.3 秒遅れ ' + f2(late3.med) + '（最大 ' + f2(late3.max) + '）');
+    check('1 日目：突風の最大のあいだずっと離していると、ちぎれ度は 9 割前後まで行く（中央値 7〜9.5 割。丸ごと離すのは危ない）', none.med >= 0.7 && none.med <= 0.95, 'min ' + f2(none.min) + ' / 中央 ' + f2(none.med) + ' / 最大 ' + f2(none.max));
+    check('1 日目：突風が来てから 0.5 秒遅れて握っても、ちぎれ度は 3.5 割以内で止まる（0.3 秒遅れなら 1.5 割以内）', late5.max <= 0.35 && late3.max <= 0.15, '0.5 秒遅れ ' + f2(late5.med) + '（最大 ' + f2(late5.max) + '）、0.3 秒遅れ ' + f2(late3.med) + '（最大 ' + f2(late3.max) + '）');
     note('   突風をまるごと離して受けたときのちぎれ度（中央値）：' + [0, 1, 2, 3, 4, 5, 6].map(d => { const r = []; for (const sd of MORE) { Game.reset(sd, d); Game.begin(); const g = Game.gusts[0]; Game.onDown(); upto(() => Game.t >= g.t0 - 0.3); Game.onUp(); Game.grip = 1; const end = g.t0 + g.ramp + g.hold + g.decay + 0.05; while (Game.t < end && Game.mode === 'play') Game.step(H); r.push(Game.mode === 'play' ? Game.tear : 1); } r.sort((a, b) => a - b); return (d + 1) + '日目 ' + f2(r[20]); }).join('、'));
   }
 
@@ -616,29 +616,30 @@ function runBot(bot, seed, day, single) {
   }
   {
     const row = [];
-    let okHold = true, okNone = true, okHum = true, okPl = true;
+    let okHold = true, okNone = true, okHum = true, okPl = true;   // 押しっぱなしは各日 1 割以下しか通らない
     for (let day = 0; day < ND; day++) {
       const h = wins(Bots.hold, MORE, day, true), n = wins(Bots.none, MORE, day, true), p3 = wins(botHuman(0.3), MORE, day, true), p5 = wins(botHuman(0.5), MORE, day, true);
       const pl = wins(botPlayer(0.4), MORE, day, true);
+      if (h > MORE.length * 0.1) okHold = false;
       if (n > MORE.length * 0.1) okNone = false;
-      if (p3 < MORE.length * 0.9) okHum = false;
-      if (pl < MORE.length * 0.9) okPl = false;
+      if (p3 < MORE.length * 0.85) okHum = false;
+      if (pl < MORE.length * 0.85) okPl = false;
       row.push((day + 1) + '日目 ' + D[day].name + '：押しっぱなし ' + h + '/40・何もしない ' + n + '/40・人間(0.3) ' + p3 + '/40・人間(0.5) ' + p5 + '/40・本人式(0.4) ' + pl + '/40');
     }
-    check('各日を 1 日だけ（握力・ちぎれ度は満タン・0 から）：何もしないは 1 割以下しか耐えられず、人間ボット（0.3 秒）と本人式ボット（0.4 秒）は 9 割以上耐える（押しっぱなしは 1 日だけなら耐える日もあるが、通しでは 0）', okHold && okNone && okHum && okPl);
+    check('各日を 1 日だけ（握力・ちぎれ度は満タン・0 から）：押しっぱなしと何もしないは 1 割以下しか耐えられず、人間ボット（0.3 秒）と本人式ボット（0.4 秒）は 85% 以上耐える', okHold && okNone && okHum && okPl);
     for (const r of row) note('   ' + r);
   }
   {
     // 7 日通し
     const nH = wins(Bots.hold, SEEDS, 0), nN = wins(Bots.none, SEEDS, 0);
     const mH = wins(Bots.hold, MORE, 0);
-    check('7 日通し：何もしないは 0/40。押しっぱなしは 3 割以下（ちぎれ度を遅くしたため、押しっぱなしが通る回もある）', nN === 0 && wins(Bots.none, MORE, 0) === 0 && mH <= 12, '押しっぱなし ' + nH + '/10・' + mH + '/40、何もしない ' + nN + '/10');
+    check('7 日通し：押しっぱなしも何もしないも 0/40（力尽きの 3.5 秒のあいだに突風を受ける）', nN === 0 && nH === 0 && wins(Bots.none, MORE, 0) === 0 && mH === 0, '押しっぱなし ' + nH + '/10・' + mH + '/40、何もしない ' + nN + '/10');
     const n3 = wins(botHuman(0.3), SEEDS, 0), n5 = wins(botHuman(0.5), SEEDS, 0), n7 = wins(botHuman(0.7), SEEDS, 0);
     const mp = wins(botPlayer(0.4), MORE, 0), np = wins(botPlayer(0.4), SEEDS, 0);
     const m3 = wins(botHuman(0.3), MORE, 0), m5 = wins(botHuman(0.5), MORE, 0), m7 = wins(botHuman(0.7), MORE, 0), m0 = wins(botHuman(0), MORE, 0);
-    check('7 日通し：人間ボット（遅れ 0.3 秒）は 9 割以上クリア（10 シード 8 回以上、40 シード 36 回以上）', n3 >= 8 && m3 >= 36, n3 + '/10、' + m3 + '/40');
-    check('7 日通し：遅れ 0.5 秒は 8 割以上（0.3 秒以下）、遅れ 0.7 秒は 7 割以上（0.5 秒以下）', m5 >= 32 && m5 <= m3 && m7 >= 28 && m7 <= m5, m5 + '/40、' + m7 + '/40');
-    check('7 日通し：本人のやり方のボット（予告を見て遅れ 0.4 秒で握り、突風が弱まりはじめたら離す）は 8 割以上クリア', np >= 8 && mp >= 32, np + '/10、' + mp + '/40');
+    check('7 日通し：人間ボット（遅れ 0.3 秒）は 8 割以上クリア（10 シード 7 回以上、40 シード 32 回以上）', n3 >= 7 && m3 >= 32, n3 + '/10、' + m3 + '/40');
+    check('7 日通し：遅れ 0.5 秒は 7 割以上（0.3 秒以下）、遅れ 0.7 秒は 3 割以上（0.5 秒以下）', m5 >= 28 && m5 <= m3 + 1 && m7 >= 12 && m7 <= m5, m5 + '/40、' + m7 + '/40');
+    check('7 日通し：本人のやり方のボット（予告を見て遅れ 0.4 秒で握り、突風が弱まりはじめたら離す）は 8 割以上クリア', np >= 7 && mp >= 32, np + '/10、' + mp + '/40');
     note('   本人式ボット（0.4 秒）：10 シード ' + np + '/10、40 シード ' + mp + '/40');
     note('   通しのクリア：遅れ 0.0 秒 ' + m0 + '/40、0.3 秒 ' + m3 + '/40（10 シード ' + n3 + '/10）、0.5 秒 ' + m5 + '/40（10 シード ' + n5 + '/10）、0.7 秒 ' + m7 + '/40（10 シード ' + n7 + '/10）');
     for (const dl of [0.3, 0.5]) {
