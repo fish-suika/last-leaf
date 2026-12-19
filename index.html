@@ -92,7 +92,7 @@ const CFG = {
 
   // ---- ちぎれ度（0〜1）----
   tearThreshold: 0.45,   // この風より強いと、力を抜いたまま受けたときにちぎれ度がたまる
-  tearRate: 1.8,         // しきい値を超えた分（0〜1 に直したもの）× この値 が毎秒たまる
+  tearRate: 0.9,         // しきい値を超えた分（0〜1 に直したもの）× この値 が毎秒たまる
   tearRecover: 0.22,     // 風が弱いとき（突風が収まりはじめてからも）の戻り（毎秒）
 
   // ---- 見た目（描画だけで使う）----
@@ -123,15 +123,15 @@ const CFG = {
       drainMul: 1, windDrainMul: 1, recoverMul: 0.55, reverseP: 0 },
     { name: '嵐の夜', sky: ['#4a5260', '#3a414d', '#2a2f38'], dark: 0.5, rain: 95, snow: 0,
       baseMean: 0.25, baseAmp: 0.13, warnLead: 1.0, ramp: 0.22, decay: 0.3,
-      first: [1.6, 1.9], gap: [1.2, 1.7], hold: [0.8, 1.0], peak: [0.92, 1.0],
+      first: [1.6, 1.9], gap: [1.05, 1.5], hold: [0.8, 1.0], peak: [0.92, 1.0],
       drainMul: 1.1, windDrainMul: 1, recoverMul: 1, reverseP: 0 },
     { name: '木枯らし', sky: ['#b8a68f', '#a08e78', '#7a6c5a'], dark: 0.12, rain: 0, snow: 0,
       baseMean: 0.23, baseAmp: 0.12, warnLead: 1.0, ramp: 0.25, decay: 0.3,
-      first: [1.8, 2.1], gap: [1.2, 1.7], hold: [0.9, 1.1], peak: [0.88, 1.0],
+      first: [1.8, 2.1], gap: [1.05, 1.5], hold: [0.9, 1.1], peak: [0.88, 1.0],
       drainMul: 1.1, windDrainMul: 1, recoverMul: 1, reverseP: 0.5 },
     { name: '初雪の朝', sky: ['#dfe3e8', '#cdd3da', '#aab1b9'], dark: 0, rain: 0, snow: 60,
       baseMean: 0.26, baseAmp: 0.13, warnLead: 0.9, ramp: 0.22, decay: 0.3,
-      first: [1.7, 2.0], gap: [1.15, 1.6], hold: [0.9, 1.2], peak: [0.95, 1.0],
+      first: [1.7, 2.0], gap: [1.0, 1.45], hold: [0.9, 1.2], peak: [0.95, 1.0],
       drainMul: 1.1, windDrainMul: 1.1, recoverMul: 0.8, reverseP: 0.3 },
   ],
 };
