@@ -49,7 +49,12 @@ body{display:flex;align-items:safe center;justify-content:safe center}
   box-shadow:0 .6cqw 3.2cqw rgba(40,30,20,.32);border-radius:.6cqw;transition:opacity 1s,transform 1s}
 #stage .diary.on{transform:rotate(-.9deg)}
 #dHead{font-weight:bold;font-size:5.3cqw}
-#dFoot{text-align:right;height:var(--lh)}
+#dFoot{display:flex;justify-content:space-between;align-items:center;height:var(--lh)}
+#dHint{font-size:3.6cqw;letter-spacing:.3cqw;color:#7a6d60;opacity:0;transition:opacity .4s}
+#dHint.on{opacity:1;animation:soft 2.4s ease-in-out infinite}
+/* 退院：窓（空っぽの部屋）に重ならないよう、日記は地面のほうへ */
+#stage .diary.win{--lh:6.5cqw;top:124.5cqw;left:4cqw;right:4cqw;font-size:4.3cqw;padding:1.6cqw 4cqw 1cqw 9.4cqw}
+#stage .diary.win #dHead{font-size:4.8cqw}
 #dBody p{margin:0}
 #stage .diary .nb{margin-right:.2cqw}
 /* Xで共有（控えめ。日記の右下の小さな印）。ここだけ触れる。押してもゲームは再開しない */
@@ -65,7 +70,6 @@ body{display:flex;align-items:safe center;justify-content:safe center}
   <div id="readyT" class="sky">最後の一葉</div>
   <div id="readyS" class="gr sub">タップではじめる</div>
   <div id="dayT" class="sky"></div>
-  <div id="diary" class="diary"><div id="dHead"></div><div id="dBody"></div><div id="dFoot"><button id="shareBtn" type="button">Xで共有</button></div></div>
-  <div id="resSub" class="gr sub"></div>
+  <div id="diary" class="diary"><div id="dHead"></div><div id="dBody"></div><div id="dFoot"><span id="dHint">タップでもう一度</span><button id="shareBtn" type="button">Xで共有</button></div></div>
 </div>
 <script>

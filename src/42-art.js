@@ -82,6 +82,7 @@ function bez(p0, p1, p2, p3, n) {
   for (let i = 0; i <= n; i++) { const t = i / n, u = 1 - t; o.push({ x: u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0], y: u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1] }); }
   return o;
 }
+let MAIN_PTS = null;
 function drawBranch() {
   const bark = '#574a3f', dark = '#43382f', hi = '#6a5a4b';
   cx.save();
@@ -105,6 +106,7 @@ function drawBranch() {
   cx.fillStyle = dark; cx.beginPath(); cx.ellipse(3.2, 92, 1.2, 2, 0, 0, 6.283); cx.fill();
   // 主な枝（葉のつく枝）。つけ根が太く、先が細い
   const main = bez([3, 36], [16, 24], [38, 40], [PIVOT.x + 3, PIVOT.y - 1], 28);
+  MAIN_PTS = main;
   cx.fillStyle = bark; taperPath(main, 6.2, 2.6); cx.fill();
   cx.strokeStyle = hi; cx.globalAlpha = 0.4; cx.lineWidth = 0.7; cx.beginPath();
   main.forEach((p, i) => { if (i > 1 && i < 22) { if (i === 2) cx.moveTo(p.x, p.y - 1.1); else cx.lineTo(p.x, p.y - 1.1 * (1 - i / 28)); } }); cx.stroke(); cx.globalAlpha = 1;
@@ -141,6 +143,12 @@ function paintLeaf(opts) {
     const y = 9 + i * 5.6, k = 1 - Math.abs(y - L * 0.45) / (L * 0.7);
     cx.beginPath(); cx.moveTo(0, y); cx.lineTo(Wd * 0.34 * k, y + 4.5); cx.moveTo(0, y); cx.lineTo(-Wd * 0.34 * k, y + 4.5); cx.stroke();
   }
+  // 朝日：葉の形の中だけ、やわらかく明るく
+  if (opts.glow > 0.01) {
+    cx.save(); leafPath(L, Wd); cx.clip();
+    cx.fillStyle = 'rgba(255,238,196,' + (0.30 * opts.glow).toFixed(3) + ')'; cx.fillRect(-Wd, 0, Wd * 2, L + 4);
+    cx.restore();
+  }
   // 傷み：ちぎれ度が高いほど、赤茶のまだらが広がる（葉の形の中だけ）
   if (opts.tear > 0.12) {
     cx.save(); leafPath(L, Wd); cx.clip();
@@ -161,15 +169,37 @@ function paintLeaf(opts) {
   }
   cx.restore();
 }
-function drawLeafAtBranch(detach) {
-  const p = leafPose(), g = Game, dt = detach || 0;
+function drawLeafAtBranch(ph) {
+  const p = leafPose(), g = Game;
+  const calm = ph >= 0 ? smooth(ph / 1.5) : 0;                        // 結末：風が静まると、傷みも目立たなくなる
+  const glow = ph >= 0 ? smooth((ph - CFG.win.sun) / 1.6) : 0;        // 結末：朝日がさす
   cx.save();
   cx.translate(PIVOT.x + p.tx, PIVOT.y + p.ty);
-  cx.rotate(p.ang + dt * 0.4 + Math.sin(V.vt * 31) * 0.025 * dt);
+  cx.rotate(p.ang);
   cx.scale(p.sx, p.sy);
   const exhausted = g.exhaust > 0 ? 1 : 0;
-  paintLeaf({ pale: exhausted * 0.6, tear: Math.max(g.tear, dt * 0.6) });
+  paintLeaf({ pale: exhausted * 0.6 * (1 - calm), tear: g.tear * (1 - calm), glow });
   cx.restore();
+}
+// 退院の結末：枝に朝日がさし、小さな雪がうっすら積もる（葉はちぎれない）
+function drawEndingLight(ph) {
+  if (ph < 0) return;
+  const W3 = CFG.win, a = smooth((ph - W3.sun) / 1.6), sn = smooth((ph - W3.snow) / 2.0);
+  if (a > 0.01) {
+    const gr = cx.createRadialGradient(PIVOT.x - 4, PIVOT.y + 14, 4, PIVOT.x - 4, PIVOT.y + 14, 46);
+    gr.addColorStop(0, 'rgba(255,234,184,' + (0.55 * a).toFixed(3) + ')'); gr.addColorStop(1, 'rgba(255,234,184,0)');
+    cx.fillStyle = gr; cx.fillRect(PIVOT.x - 60, PIVOT.y - 40, 120, 110);
+    cx.fillStyle = 'rgba(255,240,200,' + (0.09 * a).toFixed(3) + ')';
+    cx.beginPath(); cx.moveTo(10, -6); cx.lineTo(32, -6); cx.lineTo(70, 70); cx.lineTo(44, 70); cx.closePath(); cx.fill();
+    cx.beginPath(); cx.moveTo(36, -6); cx.lineTo(46, -6); cx.lineTo(80, 64); cx.lineTo(70, 64); cx.closePath(); cx.fill();
+  }
+  if (sn > 0.01 && MAIN_PTS) {
+    cx.save(); cx.fillStyle = 'rgba(250,251,253,' + (0.92 * sn).toFixed(3) + ')';
+    for (const i of [5, 8, 11, 14, 17, 20, 23, 26]) {
+      const q = MAIN_PTS[i]; cx.beginPath(); cx.ellipse(q.x, q.y - 2.0, 2.6 * sn, 0.9 * sn, 0.1, 0, 6.283); cx.fill();
+    }
+    cx.restore();
+  }
 }
 // 飛ばされた葉（始点は付け根）
 function startFly() {

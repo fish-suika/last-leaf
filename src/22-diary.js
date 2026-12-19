@@ -30,7 +30,7 @@ const Diary = {
       C.days.forEach((d, i) => w.push(d.name + (i < C.days.length - 1 ? '・' : '')));
       w.push('を、'); w.push('しのいだ。');
       lines.push(['あの葉は、'].concat(w));
-      lines.push(['手のひらに', '降りてきた葉は、', 'かるかった。']);
+      lines.push(['窓から、', '手を振った。', '葉はまだ、', '枝にいた。']);
     } else {
       const i = clamp(r.day | 0, 0, C.dayCount - 1);
       head.push((i + 1) + '日目', this.dayNames[i]);

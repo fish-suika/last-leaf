@@ -220,7 +220,7 @@
     check('タップで開始の演出（intro）に入る', Game.onDown() === 'start' && Game.mode === 'intro' && Game.day === 0);
     adv(CFG.introLen * 0.5);
     check('開始の演出のあいだは、1 日目の時間（t）が進まず、風の突風も始まらない', Game.mode === 'intro' && Game.t === 0 && Game.wind < CFG.tearThreshold);
-    check('開始の演出は 3 秒以内（枝の葉が順に散って 1 枚だけになる）', CFG.introLen <= 3 && CFG.introScatter.length === 5 && CFG.introScatter.every((t, i) => i === 0 || t > CFG.introScatter[i - 1]) && CFG.introScatter[4] + CFG.introFly <= CFG.introLen + 0.2, CFG.introLen + '秒');
+    check('開始の演出は 4 秒以内：患者の窓の明かりが灯る → 寝ている患者が見える → 枝の葉が順に散る（患者の窓が先）', CFG.introLen <= 4 && CFG.introLight > 0 && CFG.introLight <= CFG.introScatter[0] - 0.5 && CFG.introScatter.length === 5 && CFG.introScatter.every((t, i) => i === 0 || t > CFG.introScatter[i - 1]) && CFG.introScatter[4] + CFG.introFly <= CFG.introLen + 0.5, CFG.introLen + '秒');
     adv(CFG.introLen * 0.5 + 0.05);
     check('演出が終わると 1 日目の play が始まる', Game.mode === 'play' && Game.day === 0);
     Game.onUp();
@@ -263,17 +263,12 @@
       if (Game.mode === 'winEnd') { r = true; seedUsed = s; break; }
     }
     check('7 日目を耐えると、クリアの結末（winEnd）に入る', r === true, 'seed ' + seedUsed);
-    check('クリアの結末は 6〜8 秒で、時刻表（患者が消える → 歩く → 見上げる → 葉が離れる → 舞う → 手のひら）が順に並ぶ', CFG.winEndLen >= 6 && CFG.winEndLen <= 8 && (() => { const w = CFG.win; return w.fadeA < w.fadeB && w.walkA < w.walkB && w.walkB <= w.look && w.look < w.detach && w.detach < w.drift && w.drift < w.land && w.land <= CFG.winEndLen; })(), CFG.winEndLen + '秒');
+    check('クリアの結末は 6〜8 秒で、時刻表（患者が起き上がる → 葉に手を振る → 部屋を出る → 空っぽの窓 → 朝日の葉に雪）が順に並ぶ', CFG.winEndLen >= 6 && CFG.winEndLen <= 8 && (() => { const w = CFG.win; return w.rise < w.wave && w.wave < w.waveEnd && w.waveEnd < w.gone && w.sun <= w.gone && w.sun > w.waveEnd && w.snow >= w.sun && w.snow < CFG.winEndLen - 1 && w.gone < CFG.winEndLen - 1; })(), CFG.winEndLen + '秒');
     const t0 = Game.t, ev = []; let steps = 0;
     while (Game.mode === 'winEnd' && steps++ < 120 * 20) { Game.step(H); for (const e of Game.events) ev.push(e.type); Game.events.length = 0; }
     check('クリアの結末は winEnd → win（結果）へ流れ、約 ' + CFG.winEndLen + ' 秒かかり、結果の合図（result）が出る', Game.mode === 'win' && Math.abs(steps * H - CFG.winEndLen) < 0.05 && ev.includes('result'), (steps * H).toFixed(2) + '秒');
     check('クリアの結末のあいだ、風は穏やか（ベースだけ）で、結果は退院（win）', Game.result.kind === 'win' && Game.result.day === 6);
     check('結果（win）のタップも、待ってから 1 回で開始の演出から再開', Game.onDown() === 'wait' && (adv(CFG.retryWait + 0.05), Game.onDown() === 'restart') && Game.mode === 'intro');
-  }
-  {
-    // 患者の見た目の設定：日が進むほど顔色がよく、後半は体を起こす
-    const mono = a => a.every((v, i) => i === 0 || v >= a[i - 1]);
-    check('患者の顔色・体の起こし方は、日が進むほど戻る（単調に増え、1 日目 0 → 7 日目 1）。後半（5 日目以降）は体を起こしている', CFG.dayHealth.length === 7 && CFG.dayPosture.length === 7 && mono(CFG.dayHealth) && mono(CFG.dayPosture) && CFG.dayHealth[0] === 0 && CFG.dayHealth[6] === 1 && CFG.dayPosture[0] === 0 && CFG.dayPosture[4] >= 0.6);
   }
 
   // ===== 固定刻み・シード =====
@@ -348,7 +343,7 @@
     check('日記（飛ばされた日）：N日目＋その日の呼び名の見出し、「窓の外の葉が見えなくなった。」が入る', ds.every((d, i) => d.head === (i + 1) + '日目 ' + Diary.dayNames[i] && d.plain.includes('窓の外の葉が見えなくなった。')), ds[0].plain);
     check('日記（飛ばされた日）：7 日とも違う文。2 日目以降は「葉は、N日のあいだ枝にいた。」が入る（N＝耐えた日数）', new Set(ds.map(d => d.plain)).size === 7 && ds.every((d, i) => i === 0 ? !d.plain.includes('枝にいた') : d.plain.includes('葉は、' + i + '日のあいだ枝にいた。')), ds[3].plain);
     const wn = Diary.make({ kind: 'win', day: 6 });
-    check('日記（退院）：「退院の日」、日数、しのいだ天気を順に並べる', wn.head === '退院の日' && wn.plain.includes(CFG.dayCount + '日間') && wn.plain.includes(D.map(d => d.name).join('・') + 'を、しのいだ。'), wn.plain);
+    check('日記（退院）：「退院の日」、日数、しのいだ天気を順に並べ、窓から手を振った・葉はまだ枝にいた（葉は手に乗らない）', wn.head === '退院の日' && wn.plain.includes(CFG.dayCount + '日間') && wn.plain.includes(D.map(d => d.name).join('・') + 'を、しのいだ。') && wn.plain.includes('窓から、手を振った。葉はまだ、枝にいた。') && !wn.plain.includes('手のひら'), wn.plain);
     const all = ds.concat([wn]);
     check('日記：行は空でなく、言葉のまとまりは 10 文字以内（途中で折り返さない作りにしやすい）・絵文字や「！」を使わない',
       all.every(d => d.lines.length >= 2 && d.lines.every(l => l.length > 0 && l.every(p => p.length > 0 && p.length <= 10)) && !/[!！\u{1F300}-\u{1FAFF}]/u.test(d.plain)),

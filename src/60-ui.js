@@ -52,7 +52,6 @@ function handleEvents() {
     Snd.event(e);
     if (e.type === 'press') { V.pulse = 1; V.pulseOk = e.ok; }
     else if (e.type === 'lose') startFly();
-    else if (e.type === 'gustEnd') { if (Game.tear < 0.9) V.smile = 1; }
     else if (e.type === 'intro' || e.type === 'begin' || e.type === 'day') { V.fly = null; }
   }
   ev.length = 0;
@@ -82,12 +81,12 @@ function updateHud() {
       for (const ph of line) { const s = document.createElement('span'); s.className = 'nb'; s.textContent = ph; p.appendChild(s); }
       body.appendChild(p);
     }
-    $('resSub').textContent = 'タップでもう一度';
+    $('diary').classList.toggle('win', m === 'win');
     prepareShare(Game.result);
   }
   resShown = show;
   on('diary', show);
-  on('resSub', show && Game.canRetry());   // 再開待ちのあいだは、小さい文字を出さない
+  on('dHint', show && Game.canRetry());   // 再開待ちのあいだは、小さい文字を出さない
 }
 
 function frame(ts) {

@@ -30,7 +30,7 @@ const V = {
   parts: [],        // 舞う落ち葉
   streaks: [],      // 突風の筋
   rain: [], snow: [],
-  smile: 0, mood: 0, health: 0, posture: 0, light: 1,   // 患者（微笑み・表情・顔色・体の起こし方）と病室の明かり
+  light: 0.12, flick: 0,   // 病室の明かり（0 = 消えている）と、危ないときの明かりの揺らぎ（患者は動かさない）
   sky: null, dark: 0, rainAmt: 0, snowAmt: 0,   // 天気に合わせてなめらかに変わる
   lastWindParts: 0, rainAcc: 0, snowAcc: 0,
 };
@@ -46,14 +46,13 @@ function updateVis(dt) {
   V.sky = V.sky.map((c, i) => mixc(c, d.sky[i], k));
   V.dark = lerp(V.dark, d.dark, k); V.rainAmt = lerp(V.rainAmt, d.rain, k); V.snowAmt = lerp(V.snowAmt, d.snow, k);
 
-  // 患者：葉を見つめている。ちぎれ度が高いと不安、突風をしのぐと微笑む。日が進むと顔色がよく、体を起こす
+  // 病室の明かり：タイトルではほとんど暗く、開始の演出で灯る。危ないとき（ちぎれ度が高い・突風の予告）は、光がかすかに揺らぐだけ
   const playing = g.mode === 'play' || g.mode === 'between';
-  const moodT = g.mode === 'loseEnd' || g.mode === 'lose' ? -0.9 : (playing ? V.smile * 0.9 - 1.2 * g.tear - 0.3 * g.warn : (g.mode === 'winEnd' || g.mode === 'win' ? 0.8 : 0));
-  V.smile = Math.max(0, V.smile - dt / C.smileHold);
-  V.mood += (moodT - V.mood) * Math.min(1, 6 * dt);
-  V.health += (C.dayHealth[g.day] - V.health) * Math.min(1, 0.8 * dt);
-  V.posture += (C.dayPosture[g.day] - V.posture) * Math.min(1, 0.8 * dt);
-  if (g.mode === 'loseEnd') V.light = 1 - smooth((g.endT - C.loseFly) / C.loseLightFade);
+  const flickT = playing ? clamp((g.tear - 0.4) / 0.5, 0, 1) + 0.3 * g.warn : 0;
+  V.flick += (clamp(flickT, 0, 1) - V.flick) * Math.min(1, 4 * dt);
+  if (g.mode === 'ready') V.light = 0.12;
+  else if (g.mode === 'intro') V.light = lerp(0.12, 1, smooth(g.introT / C.introLight));
+  else if (g.mode === 'loseEnd') V.light = 1 - smooth((g.endT - C.loseFly) / C.loseLightFade);
   else if (g.mode === 'lose') V.light = 0;
   else V.light += (1 - V.light) * Math.min(1, 4 * dt);
 
@@ -107,7 +106,7 @@ function updateVis(dt) {
   }
 }
 // 開始の演出のあいだは、枝の葉を散らす風（見た目だけ）
-function introWind() { const u = Game.introT, L = CFG.introLen; return 0.62 * smooth(u / 0.4) * (1 - smooth((u - (L - 0.5)) / 0.5)); }
+function introWind() { const u = Game.introT, L = CFG.introLen, s0 = CFG.introScatter[0] - 0.15; return 0.62 * smooth((u - s0) / 0.4) * (1 - smooth((u - (L - 0.4)) / 0.4)); }
 function windView() { return Game.mode === 'ready' ? Game.baseAt(V.vt) : (Game.mode === 'intro' ? introWind() : Game.wind); }
 
 // 葉の見かけの位置と角度（描画・飛ばされる始点で共通）
@@ -135,10 +134,10 @@ function render() {
   drawWindow();
   drawStreaks();
   drawBranch();
+  drawEndingLight(winPhase());
   drawExtraLeaves();
-  const ph = winPhase(), W3 = CFG.win;
-  if (!V.fly && !(ph >= W3.drift)) drawLeafAtBranch(ph >= W3.detach ? (ph - W3.detach) / (W3.drift - W3.detach) : 0);
-  drawEndingScene();
+  const ph = winPhase();
+  if (!V.fly) drawLeafAtBranch(ph);
   if (V.fly) drawFlyingLeaf();
   drawParts();
   drawWeather();
