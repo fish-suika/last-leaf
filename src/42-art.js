@@ -12,22 +12,34 @@ function tree(x, baseY, h, sway, col) {
   cx.strokeStyle = col; cx.fillStyle = col; cx.lineCap = 'round';
   cx.lineWidth = 2.4;
   cx.beginPath(); cx.moveTo(x, baseY); cx.quadraticCurveTo(x + sway * 0.25, baseY - h * 0.55, x + sway, baseY - h); cx.stroke();
-  for (const [dx, dy, r] of [[0, 0, 9], [-6, 6, 7], [6, 5, 7.5], [-2, -8, 6]]) {
+  for (const [dx, dy, r] of [[0, 0, 8], [-6, 6, 6], [6, 5, 6.5], [-2, -8, 4.8]]) {
     cx.beginPath(); cx.ellipse(x + sway * 1.15 + dx, baseY - h + dy, r * 1.15, r, 0, 0, 6.283); cx.fill();
   }
   cx.restore();
 }
+// 地面に落ちた葉（くすんだ色・位置は固定）
+const FALLEN = [];
+(function () { const r = mulberry32(77), cols = ['#a37a4e', '#92704a', '#8c8a5e', '#a98a5c', '#8a6a48']; for (let i = 0; i < 46; i++) FALLEN.push({ x: -50 + r() * 200, y: 155 + r() * 24, a: r() * 3.14, s: 0.7 + r() * 0.8, c: cols[i % cols.length] }); })();
 function drawFarTrees(w) {
   const g = Game, v = V.vt;
-  // 地面
-  cx.fillStyle = '#7f7a6e'; cx.fillRect(-60, 152, 220, 80);
+  // 地面（遠くまで）。入口の前は、少し明るい舗装
+  cx.fillStyle = '#7d786c'; cx.fillRect(-400, 152, 900, 120);
+  cx.fillStyle = '#8a8579'; cx.fillRect(-400, 152, 900, 4.2);
+  cx.fillStyle = '#948f82'; rr(cx, 30, 152, 40, 7, 1); cx.fill();
   // 木は風の向きに傾く。予告のあいだは、これから来る向きへ傾いて震える（木枯らしの日は向きが分かる）
   const swayBase = Math.sin(v * 1.4) * 0.5 + V.sw * 2.8 + g.warn * g.warnDir * 2.4;
   const warnShake = g.warn * (Math.sin(v * 9) * 1.8 + Math.sin(v * 13.7 + 1) * 1.1);
-  tree(5, 154, 44, swayBase + warnShake * 0.9, '#8a8478');
-  tree(94, 154, 56, swayBase * 1.2 + warnShake * 1.1, '#857f72');
-  tree(-4, 156, 60, swayBase + warnShake, '#6f6a5f');
+  tree(94, 154, 56, swayBase * 1.2 + warnShake * 1.1, '#837d70');
   tree(104, 156, 48, swayBase + warnShake, '#6f6a5f');
+  tree(-40, 156, 52, swayBase + warnShake, '#7a7467');
+  tree(-22, 154, 40, swayBase * 1.1 + warnShake, '#867f72');
+  tree(124, 156, 58, swayBase + warnShake, '#756f63');
+  tree(142, 154, 44, swayBase * 1.2 + warnShake, '#867f72');
+  // 落ち葉
+  for (const f of FALLEN) {
+    cx.save(); cx.translate(f.x, f.y); cx.rotate(f.a); cx.fillStyle = f.c; cx.globalAlpha = 0.85;
+    cx.beginPath(); cx.ellipse(0, 0, 1.5 * f.s, 0.7 * f.s, 0, 0, 6.283); cx.fill(); cx.restore();
+  }
 }
 
 // 暗い天気（嵐の夜など）：背景だけ暗くして、枝と葉は暗くしない
@@ -51,14 +63,55 @@ function drawWeather() {
     cx.restore();
   }
 }
+// 幹と枝。幹は画面の左はしに立ち、枝が葉のところまで伸びる。先ほど細く
+function taperPath(pts, w0, w1) {
+  const n = pts.length, L = [], R = [];
+  for (let i = 0; i < n; i++) {
+    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
+    let tx = b.x - a.x, ty = b.y - a.y; const l = Math.hypot(tx, ty) || 1; tx /= l; ty /= l;
+    const w = lerp(w0, w1, i / (n - 1)) / 2;
+    L.push({ x: pts[i].x - ty * w, y: pts[i].y + tx * w }); R.push({ x: pts[i].x + ty * w, y: pts[i].y - tx * w });
+  }
+  cx.beginPath(); cx.moveTo(L[0].x, L[0].y);
+  for (const p of L) cx.lineTo(p.x, p.y);
+  for (let i = n - 1; i >= 0; i--) cx.lineTo(R[i].x, R[i].y);
+  cx.closePath();
+}
+function bez(p0, p1, p2, p3, n) {
+  const o = [];
+  for (let i = 0; i <= n; i++) { const t = i / n, u = 1 - t; o.push({ x: u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0], y: u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1] }); }
+  return o;
+}
 function drawBranch() {
+  const bark = '#574a3f', dark = '#43382f', hi = '#6a5a4b';
   cx.save();
-  cx.strokeStyle = '#4f4034'; cx.lineCap = 'round';
-  cx.lineWidth = 5.2;
-  cx.beginPath(); cx.moveTo(-12, 22); cx.bezierCurveTo(14, 20, 38, 40, PIVOT.x + 3, PIVOT.y - 1); cx.stroke();
-  cx.lineWidth = 2.6;
-  cx.beginPath(); cx.moveTo(24, 31); cx.quadraticCurveTo(34, 20, 44, 17); cx.stroke();
-  cx.beginPath(); cx.moveTo(8, 22); cx.quadraticCurveTo(14, 10, 12, 2); cx.stroke();
+  const sway = V.sw * 0.6;
+  // 幹：根もとが広がり、上へ細くなる
+  const trunk = bez([3, 160], [5, 120], [1, 70], [4 + sway * 0.5, 22], 24);
+  cx.fillStyle = bark; taperPath(trunk, 11, 6.5); cx.fill();
+  // 根のふくらみ
+  cx.beginPath(); cx.moveTo(-3, 160); cx.quadraticCurveTo(1.5, 151, 2, 142); cx.lineTo(7, 142); cx.quadraticCurveTo(7.5, 151, 11, 160); cx.closePath(); cx.fill();
+  // 樹皮の筋・明かり
+  cx.lineCap = 'round'; cx.strokeStyle = dark; cx.lineWidth = 0.55; cx.globalAlpha = 0.65;
+  for (const [o, k0, k1] of [[-2.2, 0.02, 0.8], [0.3, 0.1, 0.95], [2.4, 0.05, 0.7]]) {
+    cx.beginPath();
+    for (let i = Math.round(k0 * 24); i <= Math.round(k1 * 24); i += 2) { const p = trunk[i]; const x = p.x + o * (1 - 0.35 * i / 24) + Math.sin(i * 1.9 + o) * 0.35; if (i === Math.round(k0 * 24)) cx.moveTo(x, p.y); else cx.lineTo(x, p.y); }
+    cx.stroke();
+  }
+  cx.globalAlpha = 0.5; cx.strokeStyle = hi; cx.lineWidth = 0.9;
+  cx.beginPath(); for (let i = 3; i <= 20; i += 2) { const p = trunk[i]; const x = p.x - 1.9 * (1 - 0.35 * i / 24); if (i === 3) cx.moveTo(x, p.y); else cx.lineTo(x, p.y); } cx.stroke();
+  cx.globalAlpha = 1;
+  // こぶ
+  cx.fillStyle = dark; cx.beginPath(); cx.ellipse(3.2, 92, 1.2, 2, 0, 0, 6.283); cx.fill();
+  // 主な枝（葉のつく枝）。つけ根が太く、先が細い
+  const main = bez([3, 36], [16, 24], [38, 40], [PIVOT.x + 3, PIVOT.y - 1], 28);
+  cx.fillStyle = bark; taperPath(main, 6.2, 2.6); cx.fill();
+  cx.strokeStyle = hi; cx.globalAlpha = 0.4; cx.lineWidth = 0.7; cx.beginPath();
+  main.forEach((p, i) => { if (i > 1 && i < 22) { if (i === 2) cx.moveTo(p.x, p.y - 1.1); else cx.lineTo(p.x, p.y - 1.1 * (1 - i / 28)); } }); cx.stroke(); cx.globalAlpha = 1;
+  // 小枝
+  const t1 = bez([24, 33], [30, 26], [36, 20], [46, 17], 12); cx.fillStyle = bark; taperPath(t1, 2.8, 0.9); cx.fill();
+  const t2 = bez([10, 26], [14, 18], [15, 10], [12, 2], 12); taperPath(t2, 2.8, 0.9); cx.fill();
+  const t3 = bez([34, 38], [40, 46], [46, 47], [52, 46], 10); taperPath(t3, 2.0, 0.7); cx.fill();
   cx.restore();
 }
 
@@ -88,7 +141,16 @@ function paintLeaf(opts) {
     const y = 9 + i * 5.6, k = 1 - Math.abs(y - L * 0.45) / (L * 0.7);
     cx.beginPath(); cx.moveTo(0, y); cx.lineTo(Wd * 0.34 * k, y + 4.5); cx.moveTo(0, y); cx.lineTo(-Wd * 0.34 * k, y + 4.5); cx.stroke();
   }
-  // かすかな傷み（ちぎれ度）
+  // 傷み：ちぎれ度が高いほど、赤茶のまだらが広がる（葉の形の中だけ）
+  if (opts.tear > 0.12) {
+    cx.save(); leafPath(L, Wd); cx.clip();
+    const k = clamp((opts.tear - 0.12) / 0.88, 0, 1);
+    for (const [x, y, r] of [[-5, 26, 7], [6, 20, 6], [-1, 31, 5], [7, 29, 5.5], [-6, 14, 4.5], [2, 12, 4]]) {
+      cx.fillStyle = 'rgba(112,34,20,' + (0.2 + 0.4 * k).toFixed(2) + ')';
+      cx.beginPath(); cx.arc(x, y, r * (0.5 + 0.7 * k), 0, 6.283); cx.fill();
+    }
+    cx.restore();
+  }
   // 茎のひび（ちぎれ度に応じて伸びる）
   if (opts.tear > 0.05) {
     const k = opts.tear;

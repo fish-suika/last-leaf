@@ -342,6 +342,36 @@
     check('終わり → 結末 → 結果 → 少し待ってタップ（開始の演出から再開）、を 12 回繰り返せる（待ち時間のタップは無視）', ok && ends === 12, '終了 ' + ends);
   }
 
+  // ===== 結果の日記・共有の文面 =====
+  {
+    const ds = [0, 1, 2, 3, 4, 5, 6].map(i => Diary.make({ kind: 'lose', day: i }));
+    check('日記（飛ばされた日）：N日目＋その日の呼び名の見出し、「窓の外の葉が見えなくなった。」が入る', ds.every((d, i) => d.head === (i + 1) + '日目 ' + Diary.dayNames[i] && d.plain.includes('窓の外の葉が見えなくなった。')), ds[0].plain);
+    check('日記（飛ばされた日）：7 日とも違う文。2 日目以降は「葉は、N日のあいだ枝にいた。」が入る（N＝耐えた日数）', new Set(ds.map(d => d.plain)).size === 7 && ds.every((d, i) => i === 0 ? !d.plain.includes('枝にいた') : d.plain.includes('葉は、' + i + '日のあいだ枝にいた。')), ds[3].plain);
+    const wn = Diary.make({ kind: 'win', day: 6 });
+    check('日記（退院）：「退院の日」、日数、しのいだ天気を順に並べる', wn.head === '退院の日' && wn.plain.includes(CFG.dayCount + '日間') && wn.plain.includes(D.map(d => d.name).join('・') + 'を、しのいだ。'), wn.plain);
+    const all = ds.concat([wn]);
+    check('日記：行は空でなく、言葉のまとまりは 10 文字以内（途中で折り返さない作りにしやすい）・絵文字や「！」を使わない',
+      all.every(d => d.lines.length >= 2 && d.lines.every(l => l.length > 0 && l.every(p => p.length > 0 && p.length <= 10)) && !/[!！\u{1F300}-\u{1FAFF}]/u.test(d.plain)),
+      'max ' + Math.max.apply(null, all.map(d => Math.max.apply(null, d.lines.map(l => Math.max.apply(null, l.map(p => p.length)))))));
+    check('日記：結果が無くても落ちない（既定は 1 日目の失敗）', Diary.make(null).kind === 'lose' && Diary.shareText(null).includes('1日目'));
+    const st = ds.map(d => 0), sts = [0, 1, 2, 3, 4, 5, 6].map(i => Diary.shareText({ kind: 'lose', day: i })), sw = Diary.shareText({ kind: 'win', day: 6 });
+    check('共有の文面：日記に合わせた短い 1 文＋#最後の一葉。URL は含めない・全部で 60 字以内', sts.concat([sw]).every(x => x.includes('#最後の一葉') && !/https?:/.test(x) && x.length <= 60) && sts[2].startsWith('3日目 強風の日。') && sw.startsWith('退院の日。7日間'), sts[2] + ' / ' + sw);
+    check('共有の URL は https://fish-suika.github.io/last-leaf/', Diary.sharePayload({ kind: 'lose', day: 0 }).url === 'https://fish-suika.github.io/last-leaf/');
+    const iu = Diary.intentUrl({ kind: 'lose', day: 4 }), q = new URL(iu);
+    check('X の投稿画面の URL：x.com/intent/post に text と url（エンコード済み）', q.origin === 'https://x.com' && q.pathname === '/intent/post' && q.searchParams.get('text') === Diary.shareText({ kind: 'lose', day: 4 }) && q.searchParams.get('url') === Diary.URL, iu.slice(0, 80));
+    const meas = x => x.length * 50, wl = [['窓の外の葉が', '見えなくなった。'], ['手のひらに', '降りてきた葉は、', 'かるかった。']];
+    const rows = Diary.wrap(wl, meas, 400);
+    const flat = wl.map(l => l.join('')).join('');
+    check('日記の画像用の折り返し：まとまりの途中では切らず、幅に収まり、文字は欠けない', rows.join('') === flat && rows.every(r => meas(r) <= 400 || wl.some(l => l.includes(r))) && rows.length >= 3 && rows.every(r => wl.some(l => l.some(p => r.startsWith(p)))), rows.join(' | '));
+    // 実際の結果（Game.result）から作る
+    const rl = runBot(Bots.hold, 5, 0), rw = runBot((g, s) => Bots.player(g, s, 0.4), 105, 0);
+    Game.reset(5, 0); Game.onDown(); upto(() => Game.mode === 'lose', 120 * 100);
+    const dl = Diary.make(Game.result);
+    check('実際の失敗の結果から日記が作れる（日と天気が合う）', Game.mode === 'lose' && dl.kind === 'lose' && dl.head.startsWith((Game.result.day + 1) + '日目 '), dl.plain);
+    Game.reset(1, 6); Game.onDown(); Game.onUp(); Game.finish('win'); upto(() => Game.mode === 'win', 120 * 20);
+    check('実際の退院の結果から日記が作れる', Game.mode === 'win' && Diary.make(Game.result).kind === 'win');
+  }
+
   const s = document.createElement('h2');
   s.textContent = fail === 0 ? '全部 OK（' + (total - fail) + '/' + total + '）' : 'NG が ' + fail + ' 件（OK ' + (total - fail) + '/' + total + '）';
   s.className = fail === 0 ? 'ok' : 'ng';

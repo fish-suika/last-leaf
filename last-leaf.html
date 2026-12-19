@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>最後の一葉（仮）</title>
 <meta name="description" content="木に残った最後の一葉になって、風に飛ばされないように耐える。長押しでしがみつく、離して力を抜く。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="最後の一葉（仮）">
+<meta property="og:description" content="木に残った最後の一葉になって、風に飛ばされないように耐える。長押しでしがみつく、離して力を抜く。">
+<meta property="og:url" content="https://fish-suika.github.io/last-leaf/">
+<meta name="twitter:card" content="summary">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;background:#aaa496;
@@ -29,11 +34,29 @@ body{display:flex;align-items:safe center;justify-content:safe center}
 #stage .sky{top:73cqw;font-size:8cqw;font-weight:bold;letter-spacing:1cqw;color:var(--tx)}
 #stage .gr{color:#f2ede2;text-shadow:0 .2cqw 1cqw rgba(30,25,20,.45)}
 #dayT{font-size:10.5cqw}
-#stage .mid{top:155cqw;font-size:4.8cqw;letter-spacing:.3cqw}
 #stage .sub{top:164.5cqw;font-size:3.8cqw}
 #stage .sub.on{animation:soft 2.4s ease-in-out infinite}
 @keyframes soft{50%{opacity:.4}}
-#resBig{transition:opacity .9s}
+/* 結果：患者の日記の 1 ページ（罫線の紙）。1 行の高さ＝罫線の間隔 */
+#stage .diary{--lh:7.8cqw;top:17cqw;left:8cqw;right:8cqw;width:auto;text-align:left;white-space:normal;
+  padding:2.2cqw 5cqw 1.6cqw 10.4cqw;color:#4a4036;font-family:"Yu Mincho","Hiragino Mincho ProN","Noto Serif JP","MS PMincho",serif;
+  font-size:4.9cqw;line-height:var(--lh);letter-spacing:.2cqw;transform:rotate(-.9deg) translateY(2cqw);
+  background:
+    linear-gradient(to right,transparent 7.4cqw,rgba(176,84,70,.32) 7.4cqw,rgba(176,84,70,.32) 7.7cqw,transparent 7.7cqw),
+    repeating-linear-gradient(to bottom,transparent 0,transparent calc(var(--lh) - .25cqw),rgba(120,100,80,.30) calc(var(--lh) - .25cqw),rgba(120,100,80,.30) var(--lh)),
+    #f3ecd9;
+  background-position:0 0,0 2.2cqw,0 0;
+  box-shadow:0 .6cqw 3.2cqw rgba(40,30,20,.32);border-radius:.6cqw;transition:opacity 1s,transform 1s}
+#stage .diary.on{transform:rotate(-.9deg)}
+#dHead{font-weight:bold;font-size:5.3cqw}
+#dFoot{text-align:right;height:var(--lh)}
+#dBody p{margin:0}
+#stage .diary .nb{margin-right:.2cqw}
+/* Xで共有（控えめ。日記の右下の小さな印）。ここだけ触れる。押してもゲームは再開しない */
+#shareBtn{font:inherit;font-size:3.5cqw;letter-spacing:.3cqw;line-height:1;color:#6a5d50;background:transparent;border:.25cqw solid rgba(106,93,80,.5);
+  border-radius:5cqw;padding:1.1cqw 3.6cqw;white-space:nowrap;cursor:pointer;pointer-events:none;vertical-align:middle}
+#stage .diary.on #shareBtn{pointer-events:auto}
+#shareBtn:hover,#shareBtn:focus-visible{background:rgba(106,93,80,.12);outline:none}
 </style>
 </head>
 <body>
@@ -42,8 +65,7 @@ body{display:flex;align-items:safe center;justify-content:safe center}
   <div id="readyT" class="sky">最後の一葉</div>
   <div id="readyS" class="gr sub">タップではじめる</div>
   <div id="dayT" class="sky"></div>
-  <div id="resBig" class="sky"></div>
-  <div id="resMid" class="gr mid"></div>
+  <div id="diary" class="diary"><div id="dHead"></div><div id="dBody"></div><div id="dFoot"><button id="shareBtn" type="button">Xで共有</button></div></div>
   <div id="resSub" class="gr sub"></div>
 </div>
 <script>
@@ -319,6 +341,79 @@ const Game = {
   clearInput() { this.holding = false; },
 };
 Game.reset(CFG.seed, 0);
+// ===== 結果の文章（患者の日記の 1 ページ）と共有の文面 =====
+// 画面を使わない部分。verify でも回す。1 行は「言葉のまとまり」の配列（まとまりの途中では改行しない）
+const Diary = {
+  URL: 'https://fish-suika.github.io/last-leaf/',
+  TAG: '#最後の一葉',
+  // 日記の日付の見出しに使う、その日の呼び名（0 始まりの日の番号で引く）
+  dayNames: ['そよ風の日', '雨の日', '強風の日', '冷え込む日', '嵐の夜', '木枯らしの日', '初雪の朝'],
+  // 飛ばされた日の、2 つめの文（その日の天気に合わせる）
+  loseNote: [
+    ['やさしい風', 'だったのに。'],
+    ['雨の音だけが、', 'ずっと続いている。'],
+    ['風の音で、', '目が覚めた。'],
+    ['毛布を、', 'かけ直した。'],
+    ['嵐のあいだ、', 'ずっと見ていた。'],
+    ['木枯らしが、', '窓をたたいている。'],
+    ['雪の白に、', 'あの色はもうない。'],
+  ],
+
+  // result は Game.result（{kind:'lose'|'win', day, ...}）。戻り値：
+  //   head … 日記の見出し（日付）／ lines … 本文（各行は言葉のまとまりの配列）／ plain … 続けて読む 1 本の文
+  make(result) {
+    const C = CFG, r = result || { kind: 'lose', day: 0 };
+    const head = [];
+    const lines = [];
+    if (r.kind === 'win') {
+      const n = C.dayCount;
+      head.push('退院の日');
+      lines.push([n + '日間、', '窓の外の葉を', '見ていた。']);
+      const w = [];
+      C.days.forEach((d, i) => w.push(d.name + (i < C.days.length - 1 ? '・' : '')));
+      w.push('を、'); w.push('しのいだ。');
+      lines.push(['あの葉は、'].concat(w));
+      lines.push(['手のひらに', '降りてきた葉は、', 'かるかった。']);
+    } else {
+      const i = clamp(r.day | 0, 0, C.dayCount - 1);
+      head.push((i + 1) + '日目', this.dayNames[i]);
+      lines.push(['窓の外の葉が', '見えなくなった。']);
+      lines.push(this.loseNote[i].slice());
+      if (i >= 1) lines.push(['葉は、', i + '日のあいだ', '枝にいた。']);
+    }
+    const headText = r.kind === 'win' ? head[0] : head[0] + ' ' + head[1];
+    const body = lines.map(l => l.join('')).join('');
+    return { kind: r.kind === 'win' ? 'win' : 'lose', head: headText, lines, plain: headText + '。' + body };
+  },
+
+  // 共有の文面（URL は含めない）。日記に合わせた短い 1 文＋タグ
+  shareText(result) {
+    const r = result || { kind: 'lose', day: 0 };
+    if (r.kind === 'win') return '退院の日。' + CFG.dayCount + '日間、窓の外の葉は枝にいた。 ' + this.TAG;
+    const i = clamp(r.day | 0, 0, CFG.dayCount - 1);
+    return (i + 1) + '日目 ' + this.dayNames[i] + '。窓の外の葉が見えなくなった。 ' + this.TAG;
+  },
+  // Web Share に渡すもの（画像は画面側で足す）
+  sharePayload(result) { return { text: this.shareText(result), url: this.URL }; },
+  // X の投稿画面（PC など、共有が使えないとき）
+  intentUrl(result) {
+    const p = this.sharePayload(result);
+    return 'https://x.com/intent/post?text=' + encodeURIComponent(p.text) + '&url=' + encodeURIComponent(p.url);
+  },
+
+  // 言葉のまとまりを折り返さずに、幅 maxW に収まる行へ詰める（画像用）。measure(文字列) = 幅
+  wrap(lines, measure, maxW) {
+    const rows = [];
+    for (const line of lines) {
+      let cur = '';
+      for (const ph of line) {
+        if (cur && measure(cur + ph) > maxW) { rows.push(cur); cur = ph; } else cur += ph;
+      }
+      if (cur) rows.push(cur);
+    }
+    return rows;
+  },
+};
 
 // ===== 画面の大きさ・見た目の状態（ロジックには触れない）=====
 const cv = document.getElementById('cv'), cx = cv.getContext('2d');
@@ -480,22 +575,34 @@ function tree(x, baseY, h, sway, col) {
   cx.strokeStyle = col; cx.fillStyle = col; cx.lineCap = 'round';
   cx.lineWidth = 2.4;
   cx.beginPath(); cx.moveTo(x, baseY); cx.quadraticCurveTo(x + sway * 0.25, baseY - h * 0.55, x + sway, baseY - h); cx.stroke();
-  for (const [dx, dy, r] of [[0, 0, 9], [-6, 6, 7], [6, 5, 7.5], [-2, -8, 6]]) {
+  for (const [dx, dy, r] of [[0, 0, 8], [-6, 6, 6], [6, 5, 6.5], [-2, -8, 4.8]]) {
     cx.beginPath(); cx.ellipse(x + sway * 1.15 + dx, baseY - h + dy, r * 1.15, r, 0, 0, 6.283); cx.fill();
   }
   cx.restore();
 }
+// 地面に落ちた葉（くすんだ色・位置は固定）
+const FALLEN = [];
+(function () { const r = mulberry32(77), cols = ['#a37a4e', '#92704a', '#8c8a5e', '#a98a5c', '#8a6a48']; for (let i = 0; i < 46; i++) FALLEN.push({ x: -50 + r() * 200, y: 155 + r() * 24, a: r() * 3.14, s: 0.7 + r() * 0.8, c: cols[i % cols.length] }); })();
 function drawFarTrees(w) {
   const g = Game, v = V.vt;
-  // 地面
-  cx.fillStyle = '#7f7a6e'; cx.fillRect(-60, 152, 220, 80);
+  // 地面（遠くまで）。入口の前は、少し明るい舗装
+  cx.fillStyle = '#7d786c'; cx.fillRect(-400, 152, 900, 120);
+  cx.fillStyle = '#8a8579'; cx.fillRect(-400, 152, 900, 4.2);
+  cx.fillStyle = '#948f82'; rr(cx, 30, 152, 40, 7, 1); cx.fill();
   // 木は風の向きに傾く。予告のあいだは、これから来る向きへ傾いて震える（木枯らしの日は向きが分かる）
   const swayBase = Math.sin(v * 1.4) * 0.5 + V.sw * 2.8 + g.warn * g.warnDir * 2.4;
   const warnShake = g.warn * (Math.sin(v * 9) * 1.8 + Math.sin(v * 13.7 + 1) * 1.1);
-  tree(5, 154, 44, swayBase + warnShake * 0.9, '#8a8478');
-  tree(94, 154, 56, swayBase * 1.2 + warnShake * 1.1, '#857f72');
-  tree(-4, 156, 60, swayBase + warnShake, '#6f6a5f');
+  tree(94, 154, 56, swayBase * 1.2 + warnShake * 1.1, '#837d70');
   tree(104, 156, 48, swayBase + warnShake, '#6f6a5f');
+  tree(-40, 156, 52, swayBase + warnShake, '#7a7467');
+  tree(-22, 154, 40, swayBase * 1.1 + warnShake, '#867f72');
+  tree(124, 156, 58, swayBase + warnShake, '#756f63');
+  tree(142, 154, 44, swayBase * 1.2 + warnShake, '#867f72');
+  // 落ち葉
+  for (const f of FALLEN) {
+    cx.save(); cx.translate(f.x, f.y); cx.rotate(f.a); cx.fillStyle = f.c; cx.globalAlpha = 0.85;
+    cx.beginPath(); cx.ellipse(0, 0, 1.5 * f.s, 0.7 * f.s, 0, 0, 6.283); cx.fill(); cx.restore();
+  }
 }
 
 // 暗い天気（嵐の夜など）：背景だけ暗くして、枝と葉は暗くしない
@@ -519,14 +626,55 @@ function drawWeather() {
     cx.restore();
   }
 }
+// 幹と枝。幹は画面の左はしに立ち、枝が葉のところまで伸びる。先ほど細く
+function taperPath(pts, w0, w1) {
+  const n = pts.length, L = [], R = [];
+  for (let i = 0; i < n; i++) {
+    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
+    let tx = b.x - a.x, ty = b.y - a.y; const l = Math.hypot(tx, ty) || 1; tx /= l; ty /= l;
+    const w = lerp(w0, w1, i / (n - 1)) / 2;
+    L.push({ x: pts[i].x - ty * w, y: pts[i].y + tx * w }); R.push({ x: pts[i].x + ty * w, y: pts[i].y - tx * w });
+  }
+  cx.beginPath(); cx.moveTo(L[0].x, L[0].y);
+  for (const p of L) cx.lineTo(p.x, p.y);
+  for (let i = n - 1; i >= 0; i--) cx.lineTo(R[i].x, R[i].y);
+  cx.closePath();
+}
+function bez(p0, p1, p2, p3, n) {
+  const o = [];
+  for (let i = 0; i <= n; i++) { const t = i / n, u = 1 - t; o.push({ x: u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0], y: u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1] }); }
+  return o;
+}
 function drawBranch() {
+  const bark = '#574a3f', dark = '#43382f', hi = '#6a5a4b';
   cx.save();
-  cx.strokeStyle = '#4f4034'; cx.lineCap = 'round';
-  cx.lineWidth = 5.2;
-  cx.beginPath(); cx.moveTo(-12, 22); cx.bezierCurveTo(14, 20, 38, 40, PIVOT.x + 3, PIVOT.y - 1); cx.stroke();
-  cx.lineWidth = 2.6;
-  cx.beginPath(); cx.moveTo(24, 31); cx.quadraticCurveTo(34, 20, 44, 17); cx.stroke();
-  cx.beginPath(); cx.moveTo(8, 22); cx.quadraticCurveTo(14, 10, 12, 2); cx.stroke();
+  const sway = V.sw * 0.6;
+  // 幹：根もとが広がり、上へ細くなる
+  const trunk = bez([3, 160], [5, 120], [1, 70], [4 + sway * 0.5, 22], 24);
+  cx.fillStyle = bark; taperPath(trunk, 11, 6.5); cx.fill();
+  // 根のふくらみ
+  cx.beginPath(); cx.moveTo(-3, 160); cx.quadraticCurveTo(1.5, 151, 2, 142); cx.lineTo(7, 142); cx.quadraticCurveTo(7.5, 151, 11, 160); cx.closePath(); cx.fill();
+  // 樹皮の筋・明かり
+  cx.lineCap = 'round'; cx.strokeStyle = dark; cx.lineWidth = 0.55; cx.globalAlpha = 0.65;
+  for (const [o, k0, k1] of [[-2.2, 0.02, 0.8], [0.3, 0.1, 0.95], [2.4, 0.05, 0.7]]) {
+    cx.beginPath();
+    for (let i = Math.round(k0 * 24); i <= Math.round(k1 * 24); i += 2) { const p = trunk[i]; const x = p.x + o * (1 - 0.35 * i / 24) + Math.sin(i * 1.9 + o) * 0.35; if (i === Math.round(k0 * 24)) cx.moveTo(x, p.y); else cx.lineTo(x, p.y); }
+    cx.stroke();
+  }
+  cx.globalAlpha = 0.5; cx.strokeStyle = hi; cx.lineWidth = 0.9;
+  cx.beginPath(); for (let i = 3; i <= 20; i += 2) { const p = trunk[i]; const x = p.x - 1.9 * (1 - 0.35 * i / 24); if (i === 3) cx.moveTo(x, p.y); else cx.lineTo(x, p.y); } cx.stroke();
+  cx.globalAlpha = 1;
+  // こぶ
+  cx.fillStyle = dark; cx.beginPath(); cx.ellipse(3.2, 92, 1.2, 2, 0, 0, 6.283); cx.fill();
+  // 主な枝（葉のつく枝）。つけ根が太く、先が細い
+  const main = bez([3, 36], [16, 24], [38, 40], [PIVOT.x + 3, PIVOT.y - 1], 28);
+  cx.fillStyle = bark; taperPath(main, 6.2, 2.6); cx.fill();
+  cx.strokeStyle = hi; cx.globalAlpha = 0.4; cx.lineWidth = 0.7; cx.beginPath();
+  main.forEach((p, i) => { if (i > 1 && i < 22) { if (i === 2) cx.moveTo(p.x, p.y - 1.1); else cx.lineTo(p.x, p.y - 1.1 * (1 - i / 28)); } }); cx.stroke(); cx.globalAlpha = 1;
+  // 小枝
+  const t1 = bez([24, 33], [30, 26], [36, 20], [46, 17], 12); cx.fillStyle = bark; taperPath(t1, 2.8, 0.9); cx.fill();
+  const t2 = bez([10, 26], [14, 18], [15, 10], [12, 2], 12); taperPath(t2, 2.8, 0.9); cx.fill();
+  const t3 = bez([34, 38], [40, 46], [46, 47], [52, 46], 10); taperPath(t3, 2.0, 0.7); cx.fill();
   cx.restore();
 }
 
@@ -556,7 +704,16 @@ function paintLeaf(opts) {
     const y = 9 + i * 5.6, k = 1 - Math.abs(y - L * 0.45) / (L * 0.7);
     cx.beginPath(); cx.moveTo(0, y); cx.lineTo(Wd * 0.34 * k, y + 4.5); cx.moveTo(0, y); cx.lineTo(-Wd * 0.34 * k, y + 4.5); cx.stroke();
   }
-  // かすかな傷み（ちぎれ度）
+  // 傷み：ちぎれ度が高いほど、赤茶のまだらが広がる（葉の形の中だけ）
+  if (opts.tear > 0.12) {
+    cx.save(); leafPath(L, Wd); cx.clip();
+    const k = clamp((opts.tear - 0.12) / 0.88, 0, 1);
+    for (const [x, y, r] of [[-5, 26, 7], [6, 20, 6], [-1, 31, 5], [7, 29, 5.5], [-6, 14, 4.5], [2, 12, 4]]) {
+      cx.fillStyle = 'rgba(112,34,20,' + (0.2 + 0.4 * k).toFixed(2) + ')';
+      cx.beginPath(); cx.arc(x, y, r * (0.5 + 0.7 * k), 0, 6.283); cx.fill();
+    }
+    cx.restore();
+  }
   // 茎のひび（ちぎれ度に応じて伸びる）
   if (opts.tear > 0.05) {
     const k = opts.tear;
@@ -664,39 +821,45 @@ function rr(c, x, y, w, h, r) {
 }
 
 // ===== 病院・窓・患者・結末の演出（仮より一段上の簡素な絵）=====
-// 窓（遊ぶ場所の座標）
-const WIN = { x: 28, y: 100, w: 44, h: 34 };
+// 窓（遊ぶ場所の座標）。表情が見えるように大きく。中の部屋は、ベッドの頭のほうを大きく写す
+const WIN = { x: 20, y: 95, w: 60, h: 42 };
 const DOOR = { x: 44, w: 12, y: 142, h: 10 };
 const GROUND_Y = 152;
+const ROOM_K = 1.75, ROOM_C = { x: 40, y: 114.5 };   // 部屋の絵（もとの座標）の写しかた：ここを窓の中心に、この倍率で
 
 // 結末のクリアの進み（秒）。クリアの結末の外では -1（演出なし）、結果の画面では大きな値
 function winPhase() { return Game.mode === 'winEnd' ? Game.endT : (Game.mode === 'win' ? 99 : -1); }
 
-// 病院の建物（背景。暗い天気では暗くなる）
+// 病院の建物（背景。くすんだ秋の色。暗い天気では暗くなる）
 function drawHospital() {
   cx.save();
-  cx.fillStyle = '#b7b1a4'; cx.fillRect(16, 90, 68, GROUND_Y - 90);           // 壁
-  cx.fillStyle = '#a39d90'; cx.fillRect(14, 87, 72, 4);                          // 屋根のふち
-  cx.fillStyle = '#9c9689'; cx.fillRect(16, GROUND_Y - 3, 68, 3);                // 土台
+  cx.fillStyle = '#b3ad9f'; cx.fillRect(12, 90, 76, GROUND_Y - 90);            // 壁
+  // 壁の汚れ・雨だれ（ほんの少し）
+  cx.fillStyle = 'rgba(90,80,64,0.07)';
+  for (const x of [15, 24, 62, 74, 85]) cx.fillRect(x, 91, 0.9, 20 + (x * 7) % 17);
+  cx.fillStyle = '#9f998b'; cx.fillRect(10, 86.5, 80, 4.5);                       // 屋根のふち
+  cx.fillStyle = '#8f897c'; cx.fillRect(10, 90.4, 80, 0.8);
+  cx.fillStyle = '#8f897c'; cx.fillRect(12, GROUND_Y - 3.4, 76, 3.4);             // 土台
   // 小さな窓（ほかの病室）
-  cx.fillStyle = '#9aa0a0';
-  for (const [x, y] of [[19, 98], [19, 116], [75, 98], [75, 116]]) cx.fillRect(x, y, 6, 8);
-  // 十字の看板（控えめ）
-  cx.fillStyle = '#a87a72'; cx.fillRect(48.8, 92.5, 2.4, 6); cx.fillRect(47, 94.3, 6, 2.4);
+  cx.fillStyle = '#939a98';
+  for (const [x, y] of [[13.6, 100], [13.6, 116], [82.4, 100], [82.4, 116]]) { cx.fillRect(x, y, 4, 7); }
+  // 十字の看板（控えめ・入口のわき）
+  cx.fillStyle = '#a07872'; cx.fillRect(68.8, 143.4, 2.2, 5.8); cx.fillRect(67.0, 145.2, 5.8, 2.2);
   // 入口
+  cx.fillStyle = '#7e786c'; rr(cx, DOOR.x - 1, DOOR.y - 1.6, DOOR.w + 2, 2, 0.6); cx.fill();
   cx.fillStyle = '#8a8478'; rr(cx, DOOR.x, DOOR.y, DOOR.w, DOOR.h + 0.01, 1); cx.fill();
   cx.fillStyle = '#6a655a'; cx.fillRect(DOOR.x + DOOR.w / 2 - 0.3, DOOR.y + 1, 0.6, DOOR.h - 1);
   cx.restore();
 }
 
-// 患者の顔と体。mood は -1（不安）〜 +1（微笑み）
+// 患者の顔と体（部屋の座標。窓の中で拡大される）。mood は -1（不安）〜 +1（微笑み）
 function drawPatient(alpha) {
   const p = V.posture, h = V.health, m = clamp(V.mood, -1, 1);
   const th = p * 1.22, dx = -Math.cos(th), dy = -Math.sin(th);
   const br = Math.sin(V.vt * 1.3) * 0.12;
   const hip = { x: 47, y: 121.5 + br };
   const head = { x: hip.x + dx * 13, y: hip.y + dy * 13 };
-  const skin = mixc('#d3c7ba', '#efc8a8', h);
+  const skin = mixc(mixc('#c9bfb6', '#dcc9b6', 0.4), '#efc8a8', h);   // 日が浅いうちは青白く、日がたつと血色がもどる
   cx.save();
   cx.globalAlpha = alpha;
   // 枕
@@ -711,21 +874,33 @@ function drawPatient(alpha) {
   // 髪・顔
   cx.save();
   cx.translate(head.x, head.y); cx.rotate(-(1 - p) * 0.75);
-  cx.fillStyle = skin; cx.beginPath(); cx.arc(0, 0, 4.4, 0, 6.283); cx.fill();
-  cx.fillStyle = '#4a3c35'; cx.beginPath(); cx.arc(0, -0.3, 4.6, Math.PI * 1.02, Math.PI * 1.98); cx.quadraticCurveTo(0, -2.1, -4.6, -0.7); cx.fill();
-  // 血色（ほお）
-  cx.fillStyle = 'rgba(224,130,120,' + (0.1 + 0.4 * h).toFixed(2) + ')';
-  cx.beginPath(); cx.arc(-2.7, 1.4, 1, 0, 6.283); cx.arc(2.7, 1.4, 1, 0, 6.283); cx.fill();
-  // 目（葉のほう＝上を見ている）
+  cx.fillStyle = skin; cx.beginPath(); cx.arc(0, 0, 4.7, 0, 6.283); cx.fill();
+  cx.fillStyle = '#4a3c35'; cx.beginPath(); cx.arc(0, -0.3, 4.9, Math.PI * 1.02, Math.PI * 1.98); cx.quadraticCurveTo(0, -2.3, -4.9, -0.7); cx.fill();
+  // 血色（ほお）。体調が悪いうちはほとんど出ない
+  cx.fillStyle = 'rgba(224,130,120,' + (0.06 + 0.5 * h).toFixed(2) + ')';
+  cx.beginPath(); cx.arc(-2.9, 1.6, 1.15, 0, 6.283); cx.arc(2.9, 1.6, 1.15, 0, 6.283); cx.fill();
+  // 目（葉のほう＝上を見ている）。うれしいときはやさしく細める
+  const smileEye = clamp((m - 0.25) / 0.5, 0, 1);
   cx.fillStyle = '#4a3a34';
-  cx.beginPath(); cx.arc(-1.7, -0.35, 0.55, 0, 6.283); cx.arc(1.7, -0.35, 0.55, 0, 6.283); cx.fill();
-  // 眉：不安だと内側が上がる、微笑むと穏やかに
-  cx.strokeStyle = '#4a3c35'; cx.lineWidth = 0.4;
-  const inner = -1.95 + m * 0.7;
-  cx.beginPath(); cx.moveTo(-2.9, -1.95); cx.lineTo(-0.8, inner); cx.moveTo(2.9, -1.95); cx.lineTo(0.8, inner); cx.stroke();
-  // 口
-  cx.strokeStyle = '#8a5a50'; cx.lineWidth = 0.45;
-  cx.beginPath(); cx.moveTo(-1.3, 2.3); cx.quadraticCurveTo(0, 2.3 + m * 1.2, 1.3, 2.3); cx.stroke();
+  if (smileEye < 0.99) {
+    cx.save(); cx.globalAlpha *= 1 - smileEye;
+    cx.beginPath(); cx.arc(-1.8, -0.4, 0.72, 0, 6.283); cx.arc(1.8, -0.4, 0.72, 0, 6.283); cx.fill();
+    cx.restore();
+  }
+  if (smileEye > 0.01) {
+    cx.save(); cx.globalAlpha *= smileEye; cx.strokeStyle = '#4a3a34'; cx.lineWidth = 0.5;
+    cx.beginPath(); cx.arc(-1.8, -0.1, 0.8, Math.PI * 1.1, Math.PI * 1.9); cx.moveTo(2.6, -0.1); cx.arc(1.8, -0.1, 0.8, Math.PI * 1.1, Math.PI * 1.9); cx.stroke();
+    cx.restore();
+  }
+  // 眉：不安だと内側が上がって八の字、微笑むと穏やかに下がる
+  cx.strokeStyle = '#4a3c35'; cx.lineWidth = 0.5;
+  const inner = -2.2 + m * 0.85, outer = -2.2 - m * 0.15;
+  cx.beginPath(); cx.moveTo(-3.1, outer + 0.15); cx.lineTo(-0.7, inner); cx.moveTo(3.1, outer + 0.15); cx.lineTo(0.7, inner); cx.stroke();
+  // 口：不安だと下向き、微笑むと上向きに大きく
+  cx.strokeStyle = '#8a5a50'; cx.lineWidth = 0.55;
+  cx.beginPath(); cx.moveTo(-1.5, 2.45 - m * 0.2); cx.quadraticCurveTo(0, 2.45 + m * 1.9, 1.5, 2.45 - m * 0.2); cx.stroke();
+  // 不安なときのひとすじの汗（ちぎれそうなとき）
+  if (m < -0.55) { cx.fillStyle = 'rgba(190,215,235,' + clamp((-m - 0.55) * 1.6, 0, 0.8).toFixed(2) + ')'; cx.beginPath(); cx.ellipse(4.4, -1.4, 0.4, 0.7, 0, 0, 6.283); cx.fill(); }
   cx.restore();
   cx.restore();
 }
@@ -738,27 +913,44 @@ function drawWindow() {
   const lit = mixc(day, '#f6cf82', night);
   const inside = mixc('#20252e', lit, V.light);
   const frame = mixc('#8c867a', '#2c313a', V.dark * 1.2);
+  const wcx = WIN.x + WIN.w / 2, wcy = WIN.y + WIN.h / 2;
   // 光のにじみ（夜は目立つ）
   if (night > 0.2 && V.light > 0.05) {
-    const gr = cx.createRadialGradient(WIN.x + WIN.w / 2, WIN.y + WIN.h / 2, 6, WIN.x + WIN.w / 2, WIN.y + WIN.h / 2, 40);
-    gr.addColorStop(0, 'rgba(255,214,140,' + (0.28 * night * V.light).toFixed(3) + ')'); gr.addColorStop(1, 'rgba(255,214,140,0)');
-    cx.fillStyle = gr; cx.fillRect(WIN.x - 30, WIN.y - 30, WIN.w + 60, WIN.h + 60);
+    const gr = cx.createRadialGradient(wcx, wcy, 8, wcx, wcy, 52);
+    gr.addColorStop(0, 'rgba(255,205,125,' + (0.34 * night * V.light).toFixed(3) + ')'); gr.addColorStop(1, 'rgba(255,205,125,0)');
+    cx.fillStyle = gr; cx.fillRect(WIN.x - 34, WIN.y - 34, WIN.w + 68, WIN.h + 68);
   }
   cx.save();
-  cx.fillStyle = frame; cx.fillRect(WIN.x - 1.6, WIN.y - 1.6, WIN.w + 3.2, WIN.h + 3.2 + 2);
+  cx.fillStyle = frame; cx.fillRect(WIN.x - 1.8, WIN.y - 1.8, WIN.w + 3.6, WIN.h + 3.6 + 2);
   cx.beginPath(); cx.rect(WIN.x, WIN.y, WIN.w, WIN.h); cx.clip();
   cx.fillStyle = inside; cx.fillRect(WIN.x, WIN.y, WIN.w, WIN.h);
-  // 部屋の床・壁の境い目、ベッド
-  cx.fillStyle = mixc('#cfc8b8', '#171b22', 1 - V.light); cx.fillRect(WIN.x, 129, WIN.w, 6);
-  cx.fillStyle = mixc('#8a6f58', '#14171d', 1 - V.light); cx.fillRect(29, 107, 2.4, 26); cx.fillRect(68.5, 119, 2.2, 14); cx.fillRect(29, 130, 42, 2.4);
-  cx.fillStyle = mixc('#f2f0ea', '#1e222a', 1 - V.light); cx.fillRect(30.4, 125.2, 38.6, 4.8);   // マットレス
-  // 患者（明かりと一緒に見えなくなる。クリアの結末では窓から消える）
-  const pa = (ph < 0 ? 1 : 1 - smooth((ph - W3.fadeA) / (W3.fadeB - W3.fadeA))) * (0.15 + 0.85 * V.light);
-  if (pa > 0.01) drawPatient(pa);
+  // 部屋（もとの座標で描いて、窓の中心に拡大して写す）
+  cx.save();
+  cx.translate(wcx, wcy); cx.scale(ROOM_K, ROOM_K); cx.translate(-ROOM_C.x, -ROOM_C.y);
+  const dim = 1 - V.light;
+  cx.fillStyle = mixc('#d9d0bc', '#1a1e26', dim); cx.fillRect(0, 129, 100, 12);                       // 床
+  cx.fillStyle = mixc('#cfc7b4', '#161a21', dim); cx.fillRect(0, 128.4, 100, 0.8);                    // 幅木
+  cx.fillStyle = mixc('#8a6f58', '#14171d', dim); cx.fillRect(28.4, 104, 2.6, 30); cx.fillRect(28.4, 130, 44, 2.4);   // ベッドの枠
+  cx.fillStyle = mixc('#f2f0ea', '#1e222a', dim); cx.fillRect(30.4, 125.2, 38.6, 4.8);   // マットレス
+  if (ph < 0 || ph < W3.fadeB) {
+    const pa = (ph < 0 ? 1 : 1 - smooth((ph - W3.fadeA) / (W3.fadeB - W3.fadeA))) * (0.15 + 0.85 * V.light);
+    if (pa > 0.01) drawPatient(pa);
+  }
   cx.restore();
-  // 窓の桟
-  cx.fillStyle = frame; cx.fillRect(WIN.x + WIN.w / 2 - 0.5, WIN.y, 1, WIN.h);
-  cx.fillStyle = mixc('#a8a296', '#3a3f48', V.dark * 1.2); cx.fillRect(WIN.x - 3, WIN.y + WIN.h + 1.8, WIN.w + 6, 1.6);
+  cx.restore();
+  // カーテン（窓の両わきに、くすんだ色で）
+  const cw = 6.2, cc = mixc('#a9a592', '#262b33', V.dark * 1.1 + dim * 0.5);
+  cx.save(); cx.beginPath(); cx.rect(WIN.x, WIN.y, WIN.w, WIN.h); cx.clip();
+  cx.fillStyle = cc;
+  cx.beginPath(); cx.moveTo(WIN.x, WIN.y); cx.lineTo(WIN.x + cw, WIN.y); cx.quadraticCurveTo(WIN.x + cw * 0.5, WIN.y + WIN.h * 0.55, WIN.x + cw * 0.75, WIN.y + WIN.h); cx.lineTo(WIN.x, WIN.y + WIN.h); cx.closePath(); cx.fill();
+  cx.beginPath(); cx.moveTo(WIN.x + WIN.w, WIN.y); cx.lineTo(WIN.x + WIN.w - cw, WIN.y); cx.quadraticCurveTo(WIN.x + WIN.w - cw * 0.5, WIN.y + WIN.h * 0.55, WIN.x + WIN.w - cw * 0.75, WIN.y + WIN.h); cx.lineTo(WIN.x + WIN.w, WIN.y + WIN.h); cx.closePath(); cx.fill();
+  cx.strokeStyle = 'rgba(70,64,52,0.18)'; cx.lineWidth = 0.4;
+  for (const k of [0.3, 0.6]) {
+    cx.beginPath(); cx.moveTo(WIN.x + cw * k, WIN.y); cx.lineTo(WIN.x + cw * k * 0.9, WIN.y + WIN.h); cx.moveTo(WIN.x + WIN.w - cw * k, WIN.y); cx.lineTo(WIN.x + WIN.w - cw * k * 0.9, WIN.y + WIN.h); cx.stroke();
+  }
+  cx.restore();
+  // 窓の枠（真ん中の桟は引き戸の継ぎ目だけ、細く）と敷居
+  cx.fillStyle = mixc('#a8a296', '#3a3f48', V.dark * 1.2); cx.fillRect(WIN.x - 3, WIN.y + WIN.h + 1.8, WIN.w + 6, 1.8);
 }
 
 // 退院した人（木の下に立って葉を見上げる）。x = 足元の横位置、Y = 足元
@@ -839,6 +1031,155 @@ function drawExtraLeaves() {
     cx.restore();
   });
 }
+// ===== 音（WebAudio でその場で作る。外部ファイルなし・小さめ）=====
+// 最初のタップで始まる（Snd.unlock）。ロジックの状態は引数で受け取り、画面には触れない
+const Snd = (() => {
+  const MASTER = 0.5;
+  let ac = null, master = null, ok = true, silent = false;
+  let brown = null, white = null;
+  let windG = null, windF = null, windP = null;
+  let prevWarn = 0, prevMode = '';
+
+  const now = () => ac.currentTime;
+  const clampv = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  function makeBuf(kind) {
+    const n = Math.floor(ac.sampleRate * 2), b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0);
+    let l = 0;
+    for (let i = 0; i < n; i++) {
+      const w = Math.random() * 2 - 1;
+      if (kind === 'brown') { l = (l + 0.04 * w) / 1.04; d[i] = l * 3.2; } else d[i] = w;
+    }
+    return b;
+  }
+  function panner(p) {
+    if (!ac.createStereoPanner) return null;
+    const n = ac.createStereoPanner(); n.pan.value = p; return n;
+  }
+  function loopNoise(buf) {
+    const s = ac.createBufferSource(); s.buffer = buf; s.loop = true; return s;
+  }
+
+  // 初めてのタップ（キー）で呼ぶ。2 回目以降は、止まっていれば動かすだけ
+  function unlock() {
+    if (!ok) return;
+    try {
+      if (!ac) {
+        const AC = (typeof window !== 'undefined') && (window.AudioContext || window.webkitAudioContext);
+        if (!AC) { ok = false; return; }
+        ac = new AC();
+        master = ac.createGain(); master.gain.value = 0; master.connect(ac.destination);
+        brown = makeBuf('brown'); white = makeBuf('white');
+        // 風のもと：ゆっくりした雑音を、帯域で削って、風の強さで明るく・大きく
+        const src = loopNoise(brown);
+        windF = ac.createBiquadFilter(); windF.type = 'bandpass'; windF.frequency.value = 300; windF.Q.value = 0.8;
+        windG = ac.createGain(); windG.gain.value = 0;
+        windP = panner(0);
+        src.connect(windF); windF.connect(windG);
+        if (windP) { windG.connect(windP); windP.connect(master); } else windG.connect(master);
+        src.start();
+        if (typeof document !== 'undefined' && document.addEventListener) {
+          document.addEventListener('visibilitychange', () => {
+            if (!ac) return;
+            if (document.hidden) ac.suspend(); else ac.resume();
+          });
+        }
+      }
+      if (ac.state === 'suspended') ac.resume();
+      master.gain.setTargetAtTime(silent ? 0 : MASTER, now(), 0.25);
+    } catch (e) { ok = false; }
+  }
+
+  // 雑音の短い一吹き。freq = 帯域の中心、vol = 大きさ、dur = 長さ。from→to に帯域を動かす
+  function puff(o) {
+    const t0 = now() + (o.at || 0);
+    const src = ac.createBufferSource(); src.buffer = o.white ? white : brown;
+    src.loopStart = 0; src.loop = true;
+    const f = ac.createBiquadFilter(); f.type = o.type || 'bandpass'; f.Q.value = o.q || 1;
+    f.frequency.setValueAtTime(o.from, t0); if (o.to) f.frequency.linearRampToValueAtTime(o.to, t0 + o.dur);
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(o.vol, t0 + (o.attack || 0.02));
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + o.dur);
+    src.connect(f); f.connect(g);
+    let end = g;
+    const pn = panner(o.pan || 0);
+    if (pn) {
+      if (o.pan2 !== undefined) pn.pan.linearRampToValueAtTime(o.pan2, t0 + o.dur);
+      g.connect(pn); end = pn;
+    }
+    end.connect(master);
+    src.start(t0, Math.random()); src.stop(t0 + o.dur + 0.05);
+  }
+  // やわらかい単音（日替わり・退院）
+  function tone(freq, at, dur, vol) {
+    const t0 = now() + at;
+    const o = ac.createOscillator(); o.type = 'sine'; o.frequency.value = freq;
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(vol, t0 + 0.06);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g); g.connect(master);
+    o.start(t0); o.stop(t0 + dur + 0.05);
+  }
+  // 葉のこすれる音：ごく短い、高めの雑音を 2〜3 回
+  function rustle(vol, n) {
+    for (let i = 0; i < n; i++) {
+      puff({ white: true, type: 'bandpass', from: 3600 + Math.random() * 1500, q: 1.2, vol: vol * (1 - i * 0.22), dur: 0.05 + 0.02 * Math.random(), attack: 0.008, at: i * 0.04 });
+    }
+  }
+
+  function event(e) {
+    if (!ac || !ok) return;
+    try {
+      const t = e.type;
+      if (t === 'intro') { silent = false; master.gain.setTargetAtTime(MASTER, now(), 0.3); return; }
+      if (silent) return;
+      if (t === 'press') { if (e.ok) rustle(0.05, 3); else rustle(0.012, 1); }
+      else if (t === 'release') rustle(0.025, 2);
+      else if (t === 'exhaust') {   // 力が抜ける：低くて短い、息のような音
+        puff({ type: 'lowpass', from: 700, to: 200, q: 0.5, vol: 0.07, dur: 0.9, attack: 0.05 });
+        tone(130, 0, 0.8, 0.012);
+      }
+      else if (t === 'recover') tone(523, 0, 0.5, 0.012);
+      else if (t === 'day') { tone(392, 0, 1.6, 0.035); tone(587, 0.28, 2.0, 0.028); }
+      else if (t === 'lose') {   // 音が止まり、あとは静か
+        silent = true;
+        master.gain.cancelScheduledValues(now());
+        master.gain.setTargetAtTime(0, now(), 0.12);
+      }
+      else if (t === 'win') {    // 退院：やさしい音が、葉が手のひらに降りるころに重なる
+        const notes = [523, 659, 784, 1047];
+        notes.forEach((f, i) => tone(f, 3.9 + i * 0.75, 3.2 - i * 0.2, 0.03));
+        tone(262, 3.9, 6, 0.018);
+      }
+    } catch (err) { ok = false; }
+  }
+
+  // 毎フレーム：風の音を、いまの風（0〜）と向き（右向きが正）に合わせる。予告が立ち上がったら、予告の音を 1 回
+  function update(dt, w, sw) {
+    if (!ac || !ok) return;
+    try {
+      const g = Game, m = g.mode, t = now();
+      let lvl = 0.03 + 0.17 * clampv(w, 0, 1.2);
+      if (m === 'winEnd') lvl *= 1 - 0.85 * clampv(g.endT / 3.5, 0, 1);
+      else if (m === 'win') lvl *= 0.15;
+      else if (m === 'ready') lvl *= 0.7;
+      if (silent) lvl = 0;
+      windG.gain.setTargetAtTime(lvl, t, 0.12);
+      windF.frequency.setTargetAtTime(240 + 900 * clampv(w, 0, 1.2), t, 0.15);
+      if (windP) windP.pan.setTargetAtTime(clampv(sw, -1, 1) * 0.6, t, 0.2);
+      // 突風の予告：風のくる側から、中央へ寄りながら立ち上がる
+      if (!silent && (m === 'play' || m === 'between') && g.warn > 0.05 && prevWarn <= 0.05) {
+        const d = g.warnDir || 1, lead = g.dayCfg().warnLead || 1;
+        puff({ type: 'bandpass', from: 380, to: 1200, q: 1.1, vol: 0.085, dur: lead + 0.3, attack: lead * 0.8, pan: -d * 0.8, pan2: -d * 0.15 });
+      }
+      prevWarn = g.warn; prevMode = m;
+    } catch (err) { ok = false; }
+  }
+
+  return { unlock, event, update, get ready() { return !!ac && ok; } };
+})();
 
 // ===== 操作・ループ・表示 =====
 const $ = id => document.getElementById(id);
@@ -851,6 +1192,7 @@ function bindUI() {
     if (activePointer !== null) return;
     activePointer = e.pointerId;
     try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+    Snd.unlock();   // 最初のタップで音が使えるようになる
     Game.onDown();
   });
   const up = e => {
@@ -867,15 +1209,20 @@ function bindUI() {
     if (e.key !== ' ') return;
     e.preventDefault();
     if (e.repeat || keyDown) return;
-    keyDown = true; Game.onDown();
+    keyDown = true; Snd.unlock(); Game.onDown();
   });
   window.addEventListener('keyup', e => { if (e.key === ' ') { keyDown = false; Game.onUp(); } });
   window.addEventListener('blur', () => { Game.clearInput(); activePointer = null; keyDown = false; });
 
+  // 共有ボタン：押してもゲームは再開しない（絵の外にあるので、絵のタップは届かない）。押したあとにスペースで再開できるよう、フォーカスは外す
+  const sb = $('shareBtn');
+  sb.addEventListener('click', e => { e.preventDefault(); shareDiary(); sb.blur(); });
+  for (const ev of ['pointerdown', 'pointerup', 'touchstart']) sb.addEventListener(ev, e => e.stopPropagation());
+
   // ダブルタップ拡大・ピンチを止める（iOS）
   for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, e => e.preventDefault());
   let lastTouchEnd = 0;
-  document.addEventListener('touchend', e => { const n = Date.now(); if (n - lastTouchEnd < 350) e.preventDefault(); lastTouchEnd = n; }, { passive: false });
+  document.addEventListener('touchend', e => { if (e.target && e.target.id === 'shareBtn') return; const n = Date.now(); if (n - lastTouchEnd < 350) e.preventDefault(); lastTouchEnd = n; }, { passive: false });
   document.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
   window.addEventListener('resize', resize);
 }
@@ -884,6 +1231,7 @@ function bindUI() {
 function handleEvents() {
   const ev = Game.events;
   for (const e of ev) {
+    Snd.event(e);
     if (e.type === 'press') { V.pulse = 1; V.pulseOk = e.ok; }
     else if (e.type === 'lose') startFly();
     else if (e.type === 'gustEnd') { if (Game.tear < 0.9) V.smile = 1; }
@@ -907,13 +1255,20 @@ function updateHud() {
   const over = m === 'win' || m === 'lose';
   const show = over && Game.overT > 0.3;
   if (show && !resShown) {
-    const r = Game.result;
-    $('resBig').textContent = m === 'win' ? '退院の日' : '飛ばされた';
-    $('resMid').textContent = m === 'win' ? CFG.dayCount + '日間 耐えた' : (r.day + 1) + '日目 ' + r.weather + 'のとき';
+    // 結果は、患者の日記の 1 ページ。言葉のまとまりごとに折り返しを止める
+    const dy = Diary.make(Game.result);
+    $('dHead').textContent = dy.head;
+    const body = $('dBody'); body.textContent = '';
+    for (const line of dy.lines) {
+      const p = document.createElement('p');
+      for (const ph of line) { const s = document.createElement('span'); s.className = 'nb'; s.textContent = ph; p.appendChild(s); }
+      body.appendChild(p);
+    }
     $('resSub').textContent = 'タップでもう一度';
+    prepareShare(Game.result);
   }
   resShown = show;
-  on('resBig', show); on('resMid', show);
+  on('diary', show);
   on('resSub', show && Game.canRetry());   // 再開待ちのあいだは、小さい文字を出さない
 }
 
@@ -924,9 +1279,78 @@ function frame(ts) {
   while (acc >= CFG.h) { Game.step(CFG.h); acc -= CFG.h; }
   handleEvents();
   updateVis(dt);
+  Snd.update(dt, windView(), V.sw);
   updateHud();
   render();
   requestAnimationFrame(frame);
+}
+// ===== 日記の画像と、X への共有（画面側）=====
+// 画像は、結果の日記をそのまま 1 枚の絵にしたもの（罫線の紙）。共有は、押された瞬間に同じ手の動きの中で呼ぶ必要があるので、
+// 画像は結果が出たときに先に作っておく
+const MINCHO = '"Yu Mincho","Hiragino Mincho ProN","Noto Serif JP","MS PMincho",serif';
+let shareFile = null, shareBusy = false;
+
+function diaryCanvas(result) {
+  const d = Diary.make(result), c = document.createElement('canvas'), W0 = 1080, H0 = 1350;
+  c.width = W0; c.height = H0;
+  const g = c.getContext('2d');
+  // 机
+  g.fillStyle = '#aaa496'; g.fillRect(0, 0, W0, H0);
+  // 紙（少し傾けて、影をつける）
+  g.save(); g.translate(W0 / 2, H0 / 2); g.rotate(-0.012);
+  g.shadowColor = 'rgba(40,30,20,0.35)'; g.shadowBlur = 40; g.shadowOffsetY = 12;
+  g.fillStyle = '#f3ecd9'; g.fillRect(-440, -560, 880, 1120);
+  g.shadowColor = 'transparent';
+  // 罫線と余白の線
+  const lh = 104, y0 = -560 + 210;
+  g.strokeStyle = 'rgba(120,100,80,0.30)'; g.lineWidth = 2;
+  for (let y = y0; y < 560 - 70; y += lh) { g.beginPath(); g.moveTo(-440, y); g.lineTo(440, y); g.stroke(); }
+  g.strokeStyle = 'rgba(176,84,70,0.35)'; g.beginPath(); g.moveTo(-340, -560); g.lineTo(-340, 560); g.stroke();
+  // 見出し（日付）
+  g.fillStyle = '#4a4036'; g.textBaseline = 'alphabetic';
+  g.font = 'bold 68px ' + MINCHO; g.fillText(d.head, -296, y0 - 28);
+  // 本文
+  g.font = '60px ' + MINCHO;
+  const rows = Diary.wrap(d.lines, s => g.measureText(s).width, 700);
+  rows.forEach((r, i) => g.fillText(r, -296, y0 + lh * (i + 1) - 28));
+  // 紙の右下に、小さな葉と題
+  g.save(); g.translate(310, 440); g.rotate(0.5); g.scale(1.5, 1.5);
+  g.fillStyle = '#c5782f'; g.strokeStyle = '#7a4a22'; g.lineWidth = 1.4;
+  g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(16, 8, 15, 28, 0, 44); g.bezierCurveTo(-15, 28, -16, 8, 0, 0); g.closePath(); g.fill(); g.stroke();
+  g.beginPath(); g.moveTo(0, 2); g.lineTo(0, 40); g.stroke();
+  g.restore();
+  g.restore();
+  g.fillStyle = 'rgba(60,50,40,0.75)'; g.font = '34px ' + MINCHO; g.textAlign = 'right';
+  g.fillText('最後の一葉（仮）', W0 - 90, H0 - 60);
+  return c;
+}
+
+// 結果が出たときに、共有する画像を先に作る
+function prepareShare(result) {
+  shareFile = null;
+  try {
+    diaryCanvas(result).toBlob(b => { if (b) { try { shareFile = new File([b], 'last-leaf-diary.png', { type: 'image/png' }); } catch (_) { shareFile = null; } } }, 'image/png');
+  } catch (_) { shareFile = null; }
+}
+
+// スマホ：共有シート（画像つき）。使えなければ文面と URL。PC：X の投稿画面を開く
+function shareDiary() {
+  const res = Game.result;
+  if (!res || shareBusy) return;
+  const p = Diary.sharePayload(res);
+  const coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  const openX = () => { window.open(Diary.intentUrl(res), '_blank', 'noopener'); };
+  if (coarse && navigator.share) {
+    shareBusy = true;
+    let job;
+    try {
+      if (shareFile && navigator.canShare && navigator.canShare({ files: [shareFile] })) job = navigator.share({ text: p.text + '\n' + p.url, files: [shareFile] });
+      else job = navigator.share({ text: p.text, url: p.url });
+    } catch (_) { job = Promise.reject(new Error('share')); }
+    job.then(() => { shareBusy = false; }, e => { shareBusy = false; if (!e || e.name !== 'AbortError') openX(); });
+    return;
+  }
+  openX();
 }
 
 // テストプレイ用：URL の ?day=5 で 5 日目から始める（画面には出さない）

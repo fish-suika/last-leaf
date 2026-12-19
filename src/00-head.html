@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>最後の一葉（仮）</title>
 <meta name="description" content="木に残った最後の一葉になって、風に飛ばされないように耐える。長押しでしがみつく、離して力を抜く。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="最後の一葉（仮）">
+<meta property="og:description" content="木に残った最後の一葉になって、風に飛ばされないように耐える。長押しでしがみつく、離して力を抜く。">
+<meta property="og:url" content="https://fish-suika.github.io/last-leaf/">
+<meta name="twitter:card" content="summary">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;background:#aaa496;
@@ -29,11 +34,29 @@ body{display:flex;align-items:safe center;justify-content:safe center}
 #stage .sky{top:73cqw;font-size:8cqw;font-weight:bold;letter-spacing:1cqw;color:var(--tx)}
 #stage .gr{color:#f2ede2;text-shadow:0 .2cqw 1cqw rgba(30,25,20,.45)}
 #dayT{font-size:10.5cqw}
-#stage .mid{top:155cqw;font-size:4.8cqw;letter-spacing:.3cqw}
 #stage .sub{top:164.5cqw;font-size:3.8cqw}
 #stage .sub.on{animation:soft 2.4s ease-in-out infinite}
 @keyframes soft{50%{opacity:.4}}
-#resBig{transition:opacity .9s}
+/* 結果：患者の日記の 1 ページ（罫線の紙）。1 行の高さ＝罫線の間隔 */
+#stage .diary{--lh:7.8cqw;top:17cqw;left:8cqw;right:8cqw;width:auto;text-align:left;white-space:normal;
+  padding:2.2cqw 5cqw 1.6cqw 10.4cqw;color:#4a4036;font-family:"Yu Mincho","Hiragino Mincho ProN","Noto Serif JP","MS PMincho",serif;
+  font-size:4.9cqw;line-height:var(--lh);letter-spacing:.2cqw;transform:rotate(-.9deg) translateY(2cqw);
+  background:
+    linear-gradient(to right,transparent 7.4cqw,rgba(176,84,70,.32) 7.4cqw,rgba(176,84,70,.32) 7.7cqw,transparent 7.7cqw),
+    repeating-linear-gradient(to bottom,transparent 0,transparent calc(var(--lh) - .25cqw),rgba(120,100,80,.30) calc(var(--lh) - .25cqw),rgba(120,100,80,.30) var(--lh)),
+    #f3ecd9;
+  background-position:0 0,0 2.2cqw,0 0;
+  box-shadow:0 .6cqw 3.2cqw rgba(40,30,20,.32);border-radius:.6cqw;transition:opacity 1s,transform 1s}
+#stage .diary.on{transform:rotate(-.9deg)}
+#dHead{font-weight:bold;font-size:5.3cqw}
+#dFoot{text-align:right;height:var(--lh)}
+#dBody p{margin:0}
+#stage .diary .nb{margin-right:.2cqw}
+/* Xで共有（控えめ。日記の右下の小さな印）。ここだけ触れる。押してもゲームは再開しない */
+#shareBtn{font:inherit;font-size:3.5cqw;letter-spacing:.3cqw;line-height:1;color:#6a5d50;background:transparent;border:.25cqw solid rgba(106,93,80,.5);
+  border-radius:5cqw;padding:1.1cqw 3.6cqw;white-space:nowrap;cursor:pointer;pointer-events:none;vertical-align:middle}
+#stage .diary.on #shareBtn{pointer-events:auto}
+#shareBtn:hover,#shareBtn:focus-visible{background:rgba(106,93,80,.12);outline:none}
 </style>
 </head>
 <body>
@@ -42,8 +65,7 @@ body{display:flex;align-items:safe center;justify-content:safe center}
   <div id="readyT" class="sky">最後の一葉</div>
   <div id="readyS" class="gr sub">タップではじめる</div>
   <div id="dayT" class="sky"></div>
-  <div id="resBig" class="sky"></div>
-  <div id="resMid" class="gr mid"></div>
+  <div id="diary" class="diary"><div id="dHead"></div><div id="dBody"></div><div id="dFoot"><button id="shareBtn" type="button">Xで共有</button></div></div>
   <div id="resSub" class="gr sub"></div>
 </div>
 <script>

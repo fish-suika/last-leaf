@@ -10,6 +10,7 @@ function bindUI() {
     if (activePointer !== null) return;
     activePointer = e.pointerId;
     try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+    Snd.unlock();   // 最初のタップで音が使えるようになる
     Game.onDown();
   });
   const up = e => {
@@ -26,15 +27,20 @@ function bindUI() {
     if (e.key !== ' ') return;
     e.preventDefault();
     if (e.repeat || keyDown) return;
-    keyDown = true; Game.onDown();
+    keyDown = true; Snd.unlock(); Game.onDown();
   });
   window.addEventListener('keyup', e => { if (e.key === ' ') { keyDown = false; Game.onUp(); } });
   window.addEventListener('blur', () => { Game.clearInput(); activePointer = null; keyDown = false; });
 
+  // 共有ボタン：押してもゲームは再開しない（絵の外にあるので、絵のタップは届かない）。押したあとにスペースで再開できるよう、フォーカスは外す
+  const sb = $('shareBtn');
+  sb.addEventListener('click', e => { e.preventDefault(); shareDiary(); sb.blur(); });
+  for (const ev of ['pointerdown', 'pointerup', 'touchstart']) sb.addEventListener(ev, e => e.stopPropagation());
+
   // ダブルタップ拡大・ピンチを止める（iOS）
   for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, e => e.preventDefault());
   let lastTouchEnd = 0;
-  document.addEventListener('touchend', e => { const n = Date.now(); if (n - lastTouchEnd < 350) e.preventDefault(); lastTouchEnd = n; }, { passive: false });
+  document.addEventListener('touchend', e => { if (e.target && e.target.id === 'shareBtn') return; const n = Date.now(); if (n - lastTouchEnd < 350) e.preventDefault(); lastTouchEnd = n; }, { passive: false });
   document.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
   window.addEventListener('resize', resize);
 }
@@ -43,6 +49,7 @@ function bindUI() {
 function handleEvents() {
   const ev = Game.events;
   for (const e of ev) {
+    Snd.event(e);
     if (e.type === 'press') { V.pulse = 1; V.pulseOk = e.ok; }
     else if (e.type === 'lose') startFly();
     else if (e.type === 'gustEnd') { if (Game.tear < 0.9) V.smile = 1; }
@@ -66,13 +73,20 @@ function updateHud() {
   const over = m === 'win' || m === 'lose';
   const show = over && Game.overT > 0.3;
   if (show && !resShown) {
-    const r = Game.result;
-    $('resBig').textContent = m === 'win' ? '退院の日' : '飛ばされた';
-    $('resMid').textContent = m === 'win' ? CFG.dayCount + '日間 耐えた' : (r.day + 1) + '日目 ' + r.weather + 'のとき';
+    // 結果は、患者の日記の 1 ページ。言葉のまとまりごとに折り返しを止める
+    const dy = Diary.make(Game.result);
+    $('dHead').textContent = dy.head;
+    const body = $('dBody'); body.textContent = '';
+    for (const line of dy.lines) {
+      const p = document.createElement('p');
+      for (const ph of line) { const s = document.createElement('span'); s.className = 'nb'; s.textContent = ph; p.appendChild(s); }
+      body.appendChild(p);
+    }
     $('resSub').textContent = 'タップでもう一度';
+    prepareShare(Game.result);
   }
   resShown = show;
-  on('resBig', show); on('resMid', show);
+  on('diary', show);
   on('resSub', show && Game.canRetry());   // 再開待ちのあいだは、小さい文字を出さない
 }
 
@@ -83,6 +97,7 @@ function frame(ts) {
   while (acc >= CFG.h) { Game.step(CFG.h); acc -= CFG.h; }
   handleEvents();
   updateVis(dt);
+  Snd.update(dt, windView(), V.sw);
   updateHud();
   render();
   requestAnimationFrame(frame);
