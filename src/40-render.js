@@ -1,0 +1,97 @@
+
+// ===== 画面の大きさ・見た目の状態（ロジックには触れない）=====
+const cv = document.getElementById('cv'), cx = cv.getContext('2d');
+let DPR = 1, W = 360, H = 640, S = 3.6, OX = 0, OY = 0;
+const FONT = '"Hiragino Maru Gothic ProN","Yu Gothic UI","Meiryo",sans-serif';
+const lerp = (a, b, k) => a + (b - a) * k;
+function mixc(c1, c2, k) {
+  const p = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+  const a = p(c1), b = p(c2);
+  return '#' + a.map((v, i) => Math.round(lerp(v, b[i], clamp(k, 0, 1))).toString(16).padStart(2, '0')).join('');
+}
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  const fw = Math.min(W, H * CFG.fieldW / CFG.fieldH);
+  S = fw / CFG.fieldW; OX = (W - fw) / 2; OY = (H - CFG.fieldH * S) / 2;
+}
+function setWorld() { cx.setTransform(DPR * S, 0, 0, DPR * S, DPR * OX, DPR * OY); }
+
+// 見た目だけの状態
+const V = {
+  vt: 0,            // 見た目の時間
+  press: 0,         // しがみつきの縮み 0〜1
+  pulse: 0,         // 押した瞬間の反応（1 から減る）
+  pulseOk: true,    // false = 力尽き中（ぷるぷるだけ）
+  tremble: 0,       // ぷるぷるの強さ
+  fly: null,        // 飛ばされた葉
+  parts: [],        // 舞う落ち葉
+  streaks: [],      // 突風の筋
+  lastWindParts: 0,
+};
+// 葉の付け根（枝の先）
+const PIVOT = { x: 58, y: 36 };
+
+function updateVis(dt) {
+  const g = Game, C = CFG;
+  V.vt += dt;
+  const target = g.gripping() ? 1 : 0;
+  V.press += (target - V.press) * Math.min(1, (target > V.press ? C.pressAttack : C.pressRelease) * dt);
+  V.pulse = Math.max(0, V.pulse - dt * 4.5);
+  const exhHold = g.mode === 'play' && g.holding && g.exhaust > 0;
+  const tTarget = (g.exhaust > 0 ? 0.35 : 0) + (exhHold ? 0.65 : 0);
+  V.tremble += (tTarget - V.tremble) * Math.min(1, 12 * dt);
+  const w = windView();
+  // 落ち葉：ふだんは少し、予告のあいだと突風のあいだは多く
+  const rate = 0.7 + 2.5 * w + 9 * g.warn;
+  V.lastWindParts += rate * dt;
+  while (V.lastWindParts >= 1) {
+    V.lastWindParts -= 1;
+    V.parts.push({ x: -6, y: 8 + Math.random() * 160, vx: 10 + Math.random() * 14 + w * 40 + g.warn * 24, vy: -4 + Math.random() * 12, rot: Math.random() * 6.28, vr: (Math.random() - .5) * 6, s: 0.9 + Math.random() * 1.1, ph: Math.random() * 6.28, a: 0 });
+  }
+  for (const p of V.parts) {
+    p.x += (p.vx + w * 22) * dt; p.y += (p.vy + Math.sin(V.vt * 3 + p.ph) * 7) * dt; p.rot += p.vr * dt; p.a = Math.min(1, p.a + dt * 2);
+  }
+  V.parts = V.parts.filter(p => p.x < 112 && p.y < 190);
+  // 突風の筋
+  if (w > C.tearThreshold && Math.random() < 0.5) V.streaks.push({ x: -10, y: 6 + Math.random() * 160, l: 14 + Math.random() * 18, v: 150 + Math.random() * 90, a: 0.25 * (w - C.tearThreshold) / (1 - C.tearThreshold) + 0.08 });
+  for (const s of V.streaks) s.x += s.v * dt;
+  V.streaks = V.streaks.filter(s => s.x < 115);
+  // 飛ばされた葉
+  const f = V.fly;
+  if (f) {
+    f.t += dt;
+    f.vx += (60 - f.vx * 0.5) * dt; f.vy += (-8 + Math.sin(f.t * 5) * 22) * dt;
+    f.x += f.vx * dt; f.y += f.vy * dt; f.rot += f.vr * dt;
+  }
+}
+function windView() { return Game.mode === 'ready' ? Game.baseAt(V.vt) : Game.wind; }
+
+// 葉の見かけの位置と角度（描画・飛ばされる始点で共通）
+function leafPose() {
+  const g = Game, C = CFG, w = windView(), P = V.press;
+  let ang = -(0.05 + w * (1 - 0.72 * P) * 0.95);
+  ang += Math.sin(V.vt * 1.3) * 0.025 * (1 - P);
+  ang += Math.sin(V.vt * (13 + 10 * w)) * 0.035 * w * (1 - P);
+  ang += Math.sin(V.vt * 47) * (0.05 * g.tear * g.tear + 0.075 * V.tremble);
+  ang += Math.sin(V.vt * 61) * 0.04 * V.pulse * (V.pulseOk ? 0 : 1);
+  const pulseSq = V.pulseOk ? V.pulse : 0;
+  const sy = 1 - 0.2 * P - 0.1 * pulseSq, sx = 1 + 0.1 * P + 0.06 * pulseSq;
+  const tx = Math.sin(V.vt * 53) * 0.5 * V.tremble, ty = 0;
+  return { ang, sx, sy, tx, ty };
+}
+
+function render() {
+  const g = Game, w = windView();
+  cx.setTransform(1, 0, 0, 1, 0, 0);
+  drawBackground(w);
+  setWorld();
+  drawFarTrees(w);
+  drawStreaks();
+  drawBranch();
+  if (g.mode !== 'lose' || !V.fly) drawLeafAtBranch();
+  if (V.fly) drawFlyingLeaf();
+  drawParts();
+  drawGauges();
+}

@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><title>最後の一葉（仮） 検証</title>
+<style>body{font:16px sans-serif;padding:16px}.ok{color:#080}.ng{color:#c00;font-weight:bold}pre{background:#f4f4f4;padding:8px}</style>
+</head><body><h1>最後の一葉（仮） 検証</h1><div id="out"></div>
+<script>
+
+// ===== 調整用の数値（世界の座標は「遊ぶ場所の幅 = 100、高さ = 178」。y は下向きが正）=====
+const CFG = {
+  h: 1 / 120,            // 固定刻み（画面のコマ数に関係なく同じ動きにする）
+  fieldW: 100, fieldH: 178,
+  seed: 20261219,        // 画面で遊ぶときの最初のシード（再開のたびに進める）
+
+  // ---- 1日 ----
+  dayLen: 12,            // 1日の長さ（秒）
+  retryWait: 0.6,        // 結果が出てから、タップを受け付けるまで（秒。誤タップ防止）
+
+  // ---- 風（0〜1。1 が最大）----
+  // ベースの揺らぎ = baseMean + baseAmp × (0.6 sin + 0.4 sin)。ちぎれ度のしきい値より下に収める（弱い風は力を抜いていても平気）
+  baseMean: 0.2, baseAmp: 0.12,
+  baseW1: 0.9, baseW2: 2.3,
+  // 突風：予告（warnLead 秒前）→ 立ち上がり → 最大のまま → 収まる
+  warnLead: 1.0,         // 予告から突風が来るまで（秒）
+  gustFirstMin: 1.8, gustFirstMax: 2.1,   // 最初の突風の時刻（秒）
+  gustGapMin: 1.5, gustGapMax: 2.0,       // 突風の終わりから次の突風の始まりまで（秒）
+  gustRamp: 0.25,        // 立ち上がり（秒）
+  gustHoldMin: 0.8, gustHoldMax: 1.0,     // 最大の強さが続く長さ（秒）
+  gustDecay: 0.45,       // 収まるまで（秒）
+  gustPeakMin: 0.85, gustPeakMax: 1.0,    // 突風の強さ
+  gustEndMargin: 0.4,    // 1日の終わりのこの秒数より前に、突風は終わらせる
+
+  // ---- 握力（0〜1）----
+  gripDrain: 0.2,       // しがみつき中の減り（毎秒）
+  gripWindDrain: 0.12,   // 風の強さに比例して、さらに減る分（毎秒 × 風）
+  gripRecover: 0.4,     // 力を抜いているときの回復（毎秒）
+  exhaustTime: 3.5,      // 力尽き：しがみつけない時間（秒）
+  exhaustReturn: 0.2,    // 力尽きから戻ったときの握力
+
+  // ---- ちぎれ度（0〜1）----
+  tearThreshold: 0.45,   // この風より強いと、力を抜いたまま受けたときにちぎれ度がたまる
+  tearRate: 0.75,         // しきい値を超えた分（0〜1 に直したもの）× この値 が毎秒たまる
+  tearRecover: 0.07,     // 風が弱いときの戻り（毎秒）
+
+  // ---- 見た目（描画だけで使う）----
+  pressAttack: 26, pressRelease: 9,   // しがみつく／力を抜くときの縮みの速さ
+};
+
+// ===== ロジック（画面を使わない。固定刻み・シード付き乱数）=====
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+const smooth = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
+
+// 突風の強さ（時刻 t）
+function gustEnv(g, t) {
+  const u = t - g.t0;
+  if (u <= 0) return 0;
+  if (u < g.ramp) return g.peak * smooth(u / g.ramp);
+  if (u < g.ramp + g.hold) return g.peak;
+  const d = u - g.ramp - g.hold;
+  if (d < g.decay) return g.peak * (1 - smooth(d / g.decay));
+  return 0;
+}
+// 突風の予告の強さ 0〜1（予告が始まってから突風が最大でなくなるまで。収まるとゆっくり消える）
+function gustWarn(g, t) {
+  const a = g.t0 - CFG.warnLead;
+  if (t < a) return 0;
+  if (t < g.t0 + g.ramp + g.hold) return clamp((t - a) / (CFG.warnLead * 0.6), 0, 1);
+  return clamp(1 - (t - g.t0 - g.ramp - g.hold) / (g.decay + 0.6), 0, 1);
+}
+
+const Game = {
+  mode: 'ready',   // ready（タップで始まる）／play／win／lose
+  seed: CFG.seed, t: 0, grip: 1, tear: 0, exhaust: 0,
+  holding: false, wind: 0, warn: 0, base: 0, gusts: [], phase1: 0, phase2: 0,
+  overT: 0,        // 結果が出てからの時間
+  tries: 0, events: [], result: null, stats: null,
+
+  // 新しい 1 日（シードで突風の並びが決まる）
+  reset(seed) {
+    if (seed !== undefined) this.seed = seed;
+    const rnd = mulberry32(this.seed), C = CFG;
+    const rr = (a, b) => a + (b - a) * rnd();
+    this.phase1 = rr(0, 6.28); this.phase2 = rr(0, 6.28);
+    this.gusts = [];
+    let t = rr(C.gustFirstMin, C.gustFirstMax);
+    for (;;) {
+      const g = { t0: t, ramp: C.gustRamp, hold: rr(C.gustHoldMin, C.gustHoldMax), decay: C.gustDecay, peak: rr(C.gustPeakMin, C.gustPeakMax) };
+      const end = g.t0 + g.ramp + g.hold + g.decay;
+      if (end > C.dayLen - C.gustEndMargin) break;
+      this.gusts.push(g);
+      t = end + rr(C.gustGapMin, C.gustGapMax);
+    }
+    this.mode = 'ready'; this.t = 0; this.grip = 1; this.tear = 0; this.exhaust = 0;
+    this.holding = false; this.overT = 0; this.result = null; this.events.length = 0;
+    this.stats = { holdTime: 0, exhaustCount: 0, maxTear: 0 };
+    this.wind = this.baseAt(0); this.base = this.wind; this.warn = 0;
+  },
+  begin() { this.mode = 'play'; this.events.push({ type: 'begin' }); },
+  baseAt(t) {
+    const C = CFG;
+    return Math.max(0, C.baseMean + C.baseAmp * (0.6 * Math.sin(C.baseW1 * t + this.phase1) + 0.4 * Math.sin(C.baseW2 * t + this.phase2)));
+  },
+  // しがみつけているか（押している＆力尽きていない）
+  gripping() { return this.holding && this.exhaust <= 0 && this.mode === 'play'; },
+
+  step(dt) {
+    const C = CFG;
+    if (this.mode === 'win' || this.mode === 'lose') { this.overT += dt; return; }
+    if (this.mode !== 'play') {   // 始まる前は風だけ進める（時間は進めない）
+      return;
+    }
+    this.t += dt;
+    const t = this.t;
+    // 風
+    let g = 0, w = 0;
+    for (const gu of this.gusts) { g = Math.max(g, gustEnv(gu, t)); w = Math.max(w, gustWarn(gu, t)); }
+    this.base = this.baseAt(t); this.wind = Math.max(this.base, g); this.warn = w;
+    // 握力
+    if (this.exhaust > 0) {
+      this.exhaust -= dt;
+      this.grip = lerpN(0, C.exhaustReturn, 1 - Math.max(this.exhaust, 0) / C.exhaustTime);
+      if (this.exhaust <= 0) { this.exhaust = 0; this.grip = C.exhaustReturn; this.events.push({ type: 'recover' }); }
+    } else if (this.holding) {
+      this.grip -= (C.gripDrain + C.gripWindDrain * this.wind) * dt;
+      this.stats.holdTime += dt;
+      if (this.grip <= 0) { this.grip = 0; this.exhaust = C.exhaustTime; this.stats.exhaustCount++; this.events.push({ type: 'exhaust' }); }
+    } else {
+      this.grip = Math.min(1, this.grip + C.gripRecover * dt);
+    }
+    // ちぎれ度
+    if (this.wind > C.tearThreshold) {
+      if (!this.gripping()) this.tear += (this.wind - C.tearThreshold) / (1 - C.tearThreshold) * C.tearRate * dt;
+    } else {
+      this.tear -= C.tearRecover * dt;
+    }
+    this.tear = clamp(this.tear, 0, 1);
+    this.stats.maxTear = Math.max(this.stats.maxTear, this.tear);
+    if (this.tear >= 1) { this.finish('lose'); return; }
+    if (t >= C.dayLen) this.finish('win');
+  },
+  finish(kind) {
+    this.mode = kind; this.overT = 0; this.tries++;
+    this.result = { kind, t: this.t, grip: this.grip, tear: this.tear, seed: this.seed };
+    this.events.push({ type: kind });
+  },
+
+  // ---- 入力 ----
+  canRetry() { return (this.mode === 'win' || this.mode === 'lose') && this.overT >= CFG.retryWait; },
+  onDown() {
+    if (this.mode === 'ready') { this.begin(); this.holding = true; this.events.push({ type: 'press', ok: true }); return 'start'; }
+    if (this.mode === 'win' || this.mode === 'lose') {
+      if (!this.canRetry()) return 'wait';
+      this.reset(this.seed + 1); this.begin(); this.holding = true; this.events.push({ type: 'press', ok: true });
+      return 'retry';
+    }
+    if (this.holding) return 'none';
+    this.holding = true;
+    this.events.push({ type: 'press', ok: this.exhaust <= 0 });   // 力尽き中も反応は返す（ぷるぷる）が、力は入らない
+    return 'press';
+  },
+  onUp() { if (!this.holding) return; this.holding = false; this.events.push({ type: 'release' }); },
+  clearInput() { this.holding = false; },
+};
+function lerpN(a, b, k) { return a + (b - a) * k; }
+Game.reset(CFG.seed);
+
+// ===== 画面なしのボット（難しさの確認用）=====
+// bot(g) は毎ステップ呼ばれ、g.holding を決める。入力は Game.onDown / onUp 経由
+const Bots = {
+  // 押しっぱなし
+  hold(g) { if (!g.holding) g.onDown(); },
+  // 何もしない（始まる最初の 1 回だけ触る）
+  none(g) { if (g.mode === 'ready') { g.onDown(); g.onUp(); } },
+  // 人間らしいボット：予告が見えてから delay 秒後に握る。突風が過ぎた（風がしきい値より下）と見てから delay 秒後に離す
+  human(g, st, delay) {
+    const C = CFG;
+    if (!st.init) { st.init = true; st.seenWarn = -1; st.calmSince = -1; }
+    if (g.mode === 'ready') { g.onDown(); g.onUp(); return; }
+    if (g.mode !== 'play') return;
+    const warned = g.warn > 0.5, strong = g.wind > C.tearThreshold;
+    if (warned && st.seenWarn < 0) st.seenWarn = g.t;
+    if (!warned && !strong) st.seenWarn = -1;
+    if (strong || warned) st.calmSince = -1; else if (st.calmSince < 0) st.calmSince = g.t;
+    if (!g.holding && st.seenWarn >= 0 && g.t - st.seenWarn >= delay) g.onDown();
+    else if (g.holding && st.calmSince >= 0 && g.t - st.calmSince >= delay) g.onUp();
+  },
+};
+// 1 日をボットで通す。bot は (g, state) を取る関数。結果 { kind, t, grip, tear, stats } を返す
+function runBot(bot, seed) {
+  Game.reset(seed);
+  const st = {};
+  let n = 0;
+  while (Game.mode !== 'win' && Game.mode !== 'lose' && n++ < 120 * 60) { bot(Game, st); Game.step(CFG.h); }
+  return { kind: Game.mode, t: Game.t, grip: Game.grip, tear: Game.tear, stats: Object.assign({}, Game.stats) };
+}
+// ===== 自動テスト（画面を使わない）=====
+(function () {
+  const out = document.getElementById('out');
+  let fail = 0, total = 0;
+  function check(name, cond, note) {
+    total++;
+    if (!cond) fail++;
+    const p = document.createElement('div');
+    p.className = cond ? 'ok' : 'ng';
+    p.textContent = (cond ? 'OK  ' : 'NG  ') + name + (note ? '  [' + note + ']' : '');
+    out.appendChild(p);
+  }
+  function note(text) { const p = document.createElement('div'); p.textContent = text; out.appendChild(p); }
+  const H = CFG.h, SEEDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+  const f2 = v => v.toFixed(2);
+  const botHuman = d => (g, st) => Bots.human(g, st, d);
+  const rate = (bot, seeds) => { let w = 0; for (const s of seeds) if (runBot(bot, s).kind === 'win') w++; return w; };
+
+  // ===== 設定の整合 =====
+  check('弱い風（ベースの最大）は、ちぎれ度のしきい値より下（力を抜いていても平気）', CFG.baseMean + CFG.baseAmp < CFG.tearThreshold, f2(CFG.baseMean + CFG.baseAmp) + ' < ' + CFG.tearThreshold);
+  check('突風の最小の強さは、しきい値より上', CFG.gustPeakMin > CFG.tearThreshold + 0.2);
+  check('突風は約 1 秒前に予告する', Math.abs(CFG.warnLead - 1) <= 0.25, CFG.warnLead);
+  check('1日は約 12 秒', Math.abs(CFG.dayLen - 12) <= 1);
+
+  // ===== 突風の並び =====
+  {
+    const bad = [], counts = [];
+    for (const s of SEEDS.concat([11, 12, 13, 14, 15, 16, 17, 18, 19, 20])) {
+      Game.reset(s); const gs = Game.gusts; counts.push(gs.length);
+      if (gs.length !== 3) bad.push(s + ':' + gs.length + '回');
+      for (let i = 0; i < gs.length; i++) {
+        const g = gs[i], end = g.t0 + g.ramp + g.hold + g.decay;
+        if (g.t0 - CFG.warnLead < 0.8) bad.push(s + ':最初の予告が早すぎる');
+        if (end > CFG.dayLen - CFG.gustEndMargin + 1e-9) bad.push(s + ':終わりが遅い');
+        if (i > 0 && g.t0 - (gs[i - 1].t0 + gs[i - 1].ramp + gs[i - 1].hold + gs[i - 1].decay) < CFG.gustGapMin - 1e-9) bad.push(s + ':間隔が短い');
+      }
+    }
+    check('どのシードでも、突風は 3 回で、予告の余裕・間隔・終わりの余白を守る', bad.length === 0, bad.join(' / ') || '回数 ' + counts.join(','));
+  }
+  {
+    Game.reset(3); Game.begin();
+    const g0 = Game.gusts[0]; let sawWarnBefore = false, prevWind = 0, calmBefore = true;
+    while (Game.t < g0.t0 + 0.1) {
+      Game.step(H);
+      if (Game.t > g0.t0 - CFG.warnLead + 0.05 && Game.t < g0.t0 - 0.05 && Game.warn > 0.5) sawWarnBefore = true;
+      if (Game.t < g0.t0 - 0.05 && Game.wind > CFG.tearThreshold) calmBefore = false;
+    }
+    check('突風の前に予告が出て、予告のあいだ風はまだ弱い', sawWarnBefore && calmBefore);
+  }
+
+  // ===== 状態の動き =====
+  {
+    Game.reset(3); Game.begin(); Game.onDown();
+    const g0 = Game.grip; for (let i = 0; i < 120; i++) Game.step(H);
+    const g1 = Game.grip; Game.onUp(); for (let i = 0; i < 60; i++) Game.step(H);
+    check('しがみつくと握力が減り、離すと回復する', g1 < g0 - 0.15 && Game.grip > g1 + 0.1, f2(g0) + ' → ' + f2(g1) + ' → ' + f2(Game.grip));
+  }
+  {
+    Game.reset(3); Game.begin();   // 何も握らず、弱い風だけの間
+    for (let i = 0; i < 120 * 1.5; i++) Game.step(H);
+    check('弱い風は力を抜いていても、ちぎれ度がたまらない', Game.tear === 0 && Game.t < Game.gusts[0].t0 - 0.3);
+  }
+  {
+    Game.reset(3); Game.begin(); const g0 = Game.gusts[0];
+    while (Game.t < g0.t0 + g0.ramp + g0.hold) Game.step(H);   // 突風のさなかまで、力を抜いたまま
+    const tearIn = Game.tear;
+    check('強い風を力を抜いたまま受けるとちぎれ度がたまる', tearIn > 0.2, f2(tearIn));
+    while (Game.mode === 'play' && Game.t < g0.t0 + 3) Game.step(H);
+    check('風が弱くなると、ちぎれ度は少しずつ戻る', Game.mode === 'play' && Game.tear < tearIn, f2(tearIn) + ' → ' + f2(Game.tear));
+  }
+  {
+    Game.reset(3); Game.begin(); const g0 = Game.gusts[0];
+    while (Game.t < g0.t0 - 0.3) Game.step(H);
+    Game.onDown();
+    while (Game.t < g0.t0 + g0.ramp + g0.hold) Game.step(H);
+    check('しがみついていれば、突風でもちぎれ度は増えない', Game.tear === 0 && Game.grip > 0.1, 'tear=' + f2(Game.tear) + ' grip=' + f2(Game.grip));
+  }
+  {
+    Game.reset(3); Game.begin(); Game.onDown();
+    let n = 0; while (Game.exhaust <= 0 && n++ < 120 * 30) Game.step(H);
+    const t1 = Game.t;
+    check('握りっぱなしだと握力が 0 になって力尽きる（1 日もたない）', Game.exhaust > 0 && t1 < CFG.dayLen * 0.6, 't=' + f2(t1));
+    Game.events.length = 0; Game.onUp(); Game.onDown();   // 力尽き中に、いったん離してまた押す
+    check('力尽き中も押せば反応のイベントは返る（ok = false：力は入らない）', Game.events.some(e => e.type === 'press' && e.ok === false) && !Game.gripping());
+    const e0 = Game.exhaust; for (let i = 0; i < 60; i++) Game.step(H);
+    check('力尽き中は、押し続けても握力が減らず、残り時間だけが進む', Game.exhaust < e0 && Game.grip >= 0);
+    n = 0; while (Game.exhaust > 0 && n++ < 120 * 10) Game.step(H);
+    check('力尽きは数秒（CFG.exhaustTime）で終わり、握力が少し戻る', Math.abs(Game.t - t1 - CFG.exhaustTime) < 0.1 && Game.grip >= CFG.exhaustReturn - 1e-9, f2(Game.t - t1) + '秒');
+  }
+  {
+    // 力尽き中の突風は、力を抜いているのと同じ（ちぎれ度がたまる）
+    Game.reset(3); Game.begin(); Game.onDown(); const g0 = Game.gusts[0];
+    Game.grip = 0.01; while (Game.exhaust <= 0) Game.step(H);   // すぐ力尽きにする
+    Game.exhaust = 5; while (Game.t < g0.t0 + g0.ramp + g0.hold) Game.step(H);
+    check('力尽き中に突風が来ると、押していてもちぎれ度がたまる（ぷるぷる）', Game.tear > 0.2, f2(Game.tear));
+  }
+
+  // ===== 固定刻み・シード =====
+  {
+    const a = runBot(botHuman(0.3), 5), b = runBot(botHuman(0.3), 5);
+    check('同じシード・同じ操作なら、同じ結果（t・握力・ちぎれ度が一致）', a.kind === b.kind && a.t === b.t && a.grip === b.grip && a.tear === b.tear);
+  }
+
+  // ===== ボットで難しさを確かめる（10 シード）=====
+  {
+    const nWin = rate(Bots.hold, SEEDS);
+    check('① 押しっぱなしボット：10 回とも失敗（1 日もたない）', nWin === 0, '勝ち ' + nWin + '/10');
+    const r = SEEDS.map(s => runBot(Bots.hold, s)); note('   押しっぱなし：飛ばされた時刻 ' + r.map(x => f2(x.t)).join(' '));
+  }
+  {
+    const nWin = rate(Bots.none, SEEDS);
+    check('② 何もしないボット：10 回とも失敗（突風で飛ばされる）', nWin === 0, '勝ち ' + nWin + '/10');
+    const r = SEEDS.map(s => runBot(Bots.none, s)); note('   何もしない：飛ばされた時刻 ' + r.map(x => f2(x.t)).join(' '));
+  }
+  {
+    const n3 = rate(botHuman(0.3), SEEDS);
+    check('③ 予告を見て 0.3 秒遅れで握り、過ぎたら離す人間らしいボット：10 回中 8 回以上クリア', n3 >= 8, '勝ち ' + n3 + '/10');
+    const more = Array.from({ length: 40 }, (_, i) => 100 + i);
+    note('   参考：遅れ 0.0 秒 ' + rate(botHuman(0), SEEDS) + '/10、0.3 秒 ' + n3 + '/10、0.5 秒 ' + rate(botHuman(0.5), SEEDS) + '/10、0.7 秒 ' + rate(botHuman(0.7), SEEDS) + '/10、1.0 秒 ' + rate(botHuman(1.0), SEEDS) + '/10');
+    note('   参考：別シード 40 回で 0.3 秒 ' + rate(botHuman(0.3), more) + '/40、押しっぱなし ' + rate(Bots.hold, more) + '/40、何もしない ' + rate(Bots.none, more) + '/40');
+    const rs = SEEDS.map(s => runBot(botHuman(0.3), s)); note('   人間ボット（0.3 秒）：力尽き回数 ' + rs.map(x => x.stats.exhaustCount).join(' ') + '、最大ちぎれ度 ' + rs.map(x => f2(x.stats.maxTear)).join(' '));
+  }
+  {
+    // 握り過ぎ：予告より前から握ってしまうと、予告を見て握る人より苦しい（駆け引きがある）
+    const greedy = (g, st) => { if (g.mode === 'ready') { g.onDown(); g.onUp(); return; } if (g.mode !== 'play') return; const near = g.gusts.some(x => g.t > x.t0 - 2.5 && g.t < x.t0 + x.ramp + x.hold + x.decay + 0.8); if (near && !g.holding) g.onDown(); else if (!near && g.holding) g.onUp(); };
+    const ng = rate(greedy, SEEDS), nh = rate(botHuman(0.3), SEEDS);
+    note('   参考：握り過ぎ（予告の 1.5 秒前から突風の後まで握る）' + ng + '/10（予告を見て握る人間ボットは ' + nh + '/10）');
+  }
+
+  // ===== 何度でも繰り返せる =====
+  {
+    Game.reset(1); Game.begin(); let ok = true, ends = 0;
+    for (let i = 0; i < 20 && ok; i++) {
+      let n = 0; while (Game.mode === 'play' && n++ < 120 * 60) Game.step(H);
+      if (Game.mode !== 'win' && Game.mode !== 'lose') { ok = false; break; }
+      ends++;
+      if (Game.onDown() !== 'wait') { ok = false; break; }
+      for (let k = 0; k < 120 * (CFG.retryWait + 0.05); k++) Game.step(H);
+      if (Game.onDown() !== 'retry' || Game.mode !== 'play') { ok = false; break; }
+      Game.onUp();
+    }
+    check('終わり → 少し待ってタップ → 再開、を 20 回繰り返せる（待ち時間のタップは無視）', ok && ends === 20, '終了 ' + ends);
+  }
+  {
+    Game.reset(2); Game.begin();
+    let n = 0; while (Game.mode === 'play' && n++ < 120 * 60) Game.step(H);
+    check('何もしないと 1 日の終わりまで待たずに飛ばされる／耐え切れば t が 1 日分', (Game.mode === 'lose' && Game.t < CFG.dayLen) || (Game.mode === 'win' && Game.t >= CFG.dayLen), Game.mode + ' t=' + f2(Game.t));
+  }
+
+  const s = document.createElement('h2');
+  s.textContent = fail === 0 ? '全部 OK（' + (total - fail) + '/' + total + '）' : 'NG が ' + fail + ' 件（OK ' + (total - fail) + '/' + total + '）';
+  s.className = fail === 0 ? 'ok' : 'ng';
+  out.insertBefore(s, out.firstChild);
+  window.__verifyFail = fail;
+})();
+</script>
+</body>
+</html>

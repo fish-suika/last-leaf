@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>最後の一葉（仮）</title>
+<meta name="description" content="木に残った最後の一葉になって、風に飛ばされないように耐える。長押しでしがみつく、離して力を抜く。">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#aaa496;
+  font-family:"Hiragino Maru Gothic ProN","Yu Gothic UI","Meiryo",sans-serif;color:#4a4036;
+  user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;
+  word-break:auto-phrase;line-break:strict;text-wrap:balance}
+body{display:flex;align-items:safe center;justify-content:safe center}
+.nb{display:inline-block;white-space:nowrap}
+
+/* 絵は画面いっぱい。遊ぶ場所は縦9:16で中央 */
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+/* 遊ぶ場所の枠。単位は cqw（枠の幅の1%＝世界の1単位）。文字の置き場所に使うだけで、触れるのは下の絵 */
+#stage{position:relative;container-type:size;
+  width:min(100vw,calc(100dvh*9/16));aspect-ratio:9/16;pointer-events:none}
+#stage>*{pointer-events:none}
+
+/* タイトル（静かに。葉の下に小さく） */
+#ready{position:absolute;left:0;right:0;top:104cqw;text-align:center;transition:opacity .5s}
+#ready.hide{opacity:0}
+#ready .t1{font-size:9cqw;font-weight:bold;letter-spacing:1.2cqw;color:#4a4036;white-space:nowrap}
+#ready .t2{margin-top:3cqw;font-size:4.2cqw;color:#6b5f52;white-space:nowrap;animation:soft 2.4s ease-in-out infinite}
+@keyframes soft{50%{opacity:.35}}
+
+/* 結果（静かに出る） */
+#res{position:absolute;left:0;right:0;top:104cqw;text-align:center;opacity:0;transition:opacity .9s}
+#res.on{opacity:1}
+#res .big{display:block;font-size:9cqw;font-weight:bold;letter-spacing:1cqw;color:#4a4036;white-space:nowrap}
+#res .sub{display:block;margin-top:3cqw;font-size:4.2cqw;color:#6b5f52;white-space:nowrap}
+#res.on .sub{animation:soft 2.4s ease-in-out infinite}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="stage">
+  <div id="ready"><div class="t1">最後の一葉</div><div class="t2">タップではじめる</div></div>
+  <div id="res"><span class="big" id="resBig"></span><span class="sub" id="resSub"></span></div>
+</div>
+<script>
