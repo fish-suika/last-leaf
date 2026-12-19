@@ -7,6 +7,7 @@ cat src/00-head.html \
     src/20-logic.js \
     src/40-render.js \
     src/42-art.js \
+    src/44-scene.js \
     src/60-ui.js \
     src/90-boot.js \
     src/99-tail.html > last-leaf.html

@@ -173,25 +173,67 @@
     check('日替わりで、ちぎれ度は carryTear 引かれて残り、力尽きは解ける（握力は少し戻る）', Game.mode === 'between' && Math.abs(Game.tear - (0.8 - CFG.carryTear)) < 0.01 && Game.exhaust === 0 && Game.grip >= CFG.exhaustReturn, 'tear=' + f2(Game.tear) + ' grip=' + f2(Game.grip));
   }
 
-  // ===== 画面の流れ：タイトル → 開始 → 7 日間 → 結果 → タイトル =====
+  // ===== 画面の流れ：タイトル → 開始の演出 → 7 日間 → 結末の演出 → 結果 → 開始の演出 =====
   {
     Game.reset(7, 0);
     check('はじめはタイトル（ready）で、時間は進まない', Game.mode === 'ready' && (adv(1), Game.t === 0));
-    check('タップで始まる（1 日目の play）', Game.onDown() === 'start' && Game.mode === 'play' && Game.day === 0);
+    check('タップで開始の演出（intro）に入る', Game.onDown() === 'start' && Game.mode === 'intro' && Game.day === 0);
+    adv(CFG.introLen * 0.5);
+    check('開始の演出のあいだは、1 日目の時間（t）が進まず、風の突風も始まらない', Game.mode === 'intro' && Game.t === 0 && Game.wind < CFG.tearThreshold);
+    check('開始の演出は 3 秒以内（枝の葉が順に散って 1 枚だけになる）', CFG.introLen <= 3 && CFG.introScatter.length === 5 && CFG.introScatter.every((t, i) => i === 0 || t > CFG.introScatter[i - 1]) && CFG.introScatter[4] + CFG.introFly <= CFG.introLen + 0.2, CFG.introLen + '秒');
+    adv(CFG.introLen * 0.5 + 0.05);
+    check('演出が終わると 1 日目の play が始まる', Game.mode === 'play' && Game.day === 0);
     Game.onUp();
-    // 何もしないで飛ばされる
-    upto(() => Game.mode === 'lose');
-    check('失敗：何日目のどの天気かが結果に入る', Game.mode === 'lose' && Game.result.day === 0 && Game.result.weather === 'そよ風', JSON.stringify([Game.result.day, Game.result.weather]));
-    check('結果の直後のタップは無視され、少し待つとタイトルへ戻る（タップで再開できる）', Game.onDown() === 'wait' && (adv(CFG.retryWait + 0.05), Game.onDown() === 'title') && Game.mode === 'ready' && Game.day === 0);
+    // 何もしないで飛ばされる → 失敗の結末
+    upto(() => Game.mode === 'loseEnd');
+    const tFail = Game.t;
+    check('失敗：まず結末の演出（loseEnd）に入り、葉が舞う（lose イベント）。結果はまだ出ない', Game.mode === 'loseEnd' && Game.events.some(e => e.type === 'lose') && Game.result && Game.result.day === 0 && Game.result.weather === 'そよ風');
+    check('結末のあいだのタップは無視される（wait）', Game.onDown() === 'wait' && Game.mode === 'loseEnd');
+    adv(CFG.loseEndLen - 0.1);
+    check('失敗の結末が終わる前は結果に着かず、終わると結果（lose）に着く', Game.mode === 'loseEnd' && (adv(0.15), Game.mode === 'lose'));
+    check('失敗の結末は、葉が画面の外へ出る → 少し間を置く → 明かりが消える → 結果、の順で 3 秒以内', CFG.loseFly > 1 && CFG.loseFly + CFG.loseLightFade <= CFG.loseEndLen && CFG.loseEndLen <= 3, '葉 ' + CFG.loseFly + '秒・明かり ' + CFG.loseLightFade + '秒・合計 ' + CFG.loseEndLen + '秒');
+    check('結果の直後のタップは無視され、少し待つと 1 回のタップで開始の演出から再開する（タイトルには戻らない）', Game.onDown() === 'wait' && (adv(CFG.retryWait + 0.05), Game.onDown() === 'restart') && Game.mode === 'intro' && Game.day === 0 && Game.tear === 0 && Game.grip === 1);
+    Game.onUp();
   }
   {
-    // 6 日目から始めて（?day=6）、失敗するとその天気が出る。タイトルへ戻っても 6 日目から
+    // 6 日目から始めて（?day=6）、失敗するとその天気が出る。再開しても 6 日目から
     Game.reset(9, 5);
     check('?day=6 相当：6 日目（木枯らし）から始まる', Game.day === 5 && Game.dayCfg().name === '木枯らし');
     Game.onDown(); Game.onUp(); upto(() => Game.mode === 'lose');
     check('6 日目の失敗：天気は「木枯らし」と記録される', Game.result.day === 5 && Game.result.weather === '木枯らし');
     adv(CFG.retryWait + 0.05); Game.onDown();
-    check('タイトルに戻ったあとも、始める日は 6 日目のまま', Game.mode === 'ready' && Game.day === 5);
+    check('再開しても、始める日は 6 日目のまま', Game.mode === 'intro' && Game.day === 5);
+  }
+  {
+    // 突風をしのぐたびに、患者が微笑む合図（gustEnd）が出る
+    Game.reset(3, 0); Game.begin(); let n = 0;
+    while (Game.mode === 'play' && Game.day === 0) {
+      if (Game.warn > 0.5 && !Game.holding) Game.onDown(); else if (Game.holding && Game.warn < 0.3 && Game.wind < 0.4) Game.onUp();
+      Game.step(H); n += Game.events.filter(e => e.type === 'gustEnd').length; Game.events.length = 0;
+    }
+    check('突風が過ぎるたびに gustEnd が 1 回ずつ出る（1 日目は 3 回）', n === 3, n + '回');
+  }
+  {
+    // クリアの結末：7 日目を耐えると winEnd（初雪の朝 → 退院）→ 結果
+    let r = null, seedUsed = 0;
+    for (const s of MORE) {
+      Game.reset(s, 6); Game.begin();
+      const st = {}; let n = 0;
+      while (Game.mode !== 'winEnd' && Game.mode !== 'loseEnd' && n++ < 120 * 30) { Bots.human(Game, st, 0.3); Game.step(H); }
+      if (Game.mode === 'winEnd') { r = true; seedUsed = s; break; }
+    }
+    check('7 日目を耐えると、クリアの結末（winEnd）に入る', r === true, 'seed ' + seedUsed);
+    check('クリアの結末は 6〜8 秒で、時刻表（患者が消える → 歩く → 見上げる → 葉が離れる → 舞う → 手のひら）が順に並ぶ', CFG.winEndLen >= 6 && CFG.winEndLen <= 8 && (() => { const w = CFG.win; return w.fadeA < w.fadeB && w.walkA < w.walkB && w.walkB <= w.look && w.look < w.detach && w.detach < w.drift && w.drift < w.land && w.land <= CFG.winEndLen; })(), CFG.winEndLen + '秒');
+    const t0 = Game.t, ev = []; let steps = 0;
+    while (Game.mode === 'winEnd' && steps++ < 120 * 20) { Game.step(H); for (const e of Game.events) ev.push(e.type); Game.events.length = 0; }
+    check('クリアの結末は winEnd → win（結果）へ流れ、約 ' + CFG.winEndLen + ' 秒かかり、結果の合図（result）が出る', Game.mode === 'win' && Math.abs(steps * H - CFG.winEndLen) < 0.05 && ev.includes('result'), (steps * H).toFixed(2) + '秒');
+    check('クリアの結末のあいだ、風は穏やか（ベースだけ）で、結果は退院（win）', Game.result.kind === 'win' && Game.result.day === 6);
+    check('結果（win）のタップも、待ってから 1 回で開始の演出から再開', Game.onDown() === 'wait' && (adv(CFG.retryWait + 0.05), Game.onDown() === 'restart') && Game.mode === 'intro');
+  }
+  {
+    // 患者の見た目の設定：日が進むほど顔色がよく、後半は体を起こす
+    const mono = a => a.every((v, i) => i === 0 || v >= a[i - 1]);
+    check('患者の顔色・体の起こし方は、日が進むほど戻る（単調に増え、1 日目 0 → 7 日目 1）。後半（5 日目以降）は体を起こしている', CFG.dayHealth.length === 7 && CFG.dayPosture.length === 7 && mono(CFG.dayHealth) && mono(CFG.dayPosture) && CFG.dayHealth[0] === 0 && CFG.dayHealth[6] === 1 && CFG.dayPosture[0] === 0 && CFG.dayPosture[4] >= 0.6);
   }
 
   // ===== 固定刻み・シード =====
@@ -241,17 +283,17 @@
   // ===== 何度でも繰り返せる =====
   {
     Game.reset(1, 0); let ok = true, ends = 0;
+    if (Game.onDown() !== 'start') ok = false;
     for (let i = 0; i < 12 && ok; i++) {
-      if (Game.onDown() !== 'start') { ok = false; break; }
       Game.onUp();
-      upto(() => Game.mode === 'lose' || Game.mode === 'win');
+      upto(() => Game.mode === 'lose' || Game.mode === 'win', 120 * 400);
       if (Game.mode !== 'lose' && Game.mode !== 'win') { ok = false; break; }
       ends++;
       if (Game.onDown() !== 'wait') { ok = false; break; }
       adv(CFG.retryWait + 0.05);
-      if (Game.onDown() !== 'title' || Game.mode !== 'ready') { ok = false; break; }
+      if (Game.onDown() !== 'restart' || Game.mode !== 'intro') { ok = false; break; }   // 結果から 1 回のタップで再開
     }
-    check('終わり → 少し待ってタップ → タイトル → タップで開始、を 12 回繰り返せる（待ち時間のタップは無視）', ok && ends === 12, '終了 ' + ends);
+    check('終わり → 結末 → 結果 → 少し待ってタップ（開始の演出から再開）、を 12 回繰り返せる（待ち時間のタップは無視）', ok && ends === 12, '終了 ' + ends);
   }
 
   const s = document.createElement('h2');

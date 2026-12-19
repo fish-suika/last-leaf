@@ -31,9 +31,10 @@ function gustWarn(g, t) {
 }
 
 const Game = {
-  mode: 'ready',   // ready（タイトル。タップで始まる）／play／between（日替わり）／win（7日耐えた）／lose
+  // ready（タイトル）／intro（開始の演出）／play／between（日替わり）／loseEnd・winEnd（結末の演出）／lose・win（結果）
+  mode: 'ready',
   seed: CFG.seed, day: 0, startDay: 0,   // day は 0 始まり（0 = 1日目）。startDay は ?day=N のデバッグ用
-  t: 0, grip: 1, tear: 0, exhaust: 0, breakT: 0,   // t は「その日の」経過時間
+  t: 0, grip: 1, tear: 0, exhaust: 0, breakT: 0, introT: 0, endT: 0, windEnd0: 0,   // t は「その日の」経過時間
   holding: false, wind: 0, windDir: 1, warn: 0, warnDir: 1, base: 0, gusts: [], phase1: 0, phase2: 0,
   overT: 0,        // 結果が出てからの時間
   tries: 0, events: [], result: null, stats: null,
@@ -45,7 +46,7 @@ const Game = {
     if (day !== undefined) this.startDay = clamp(day | 0, 0, CFG.dayCount - 1);
     this.day = this.startDay;
     this.setupDay();
-    this.mode = 'ready'; this.grip = 1; this.tear = 0; this.exhaust = 0; this.breakT = 0;
+    this.mode = 'ready'; this.grip = 1; this.tear = 0; this.exhaust = 0; this.breakT = 0; this.introT = 0; this.endT = 0;
     this.holding = false; this.overT = 0; this.result = null; this.events.length = 0;
     this.stats = { holdTime: 0, exhaustCount: 0, maxTear: 0 };
   },
@@ -68,17 +69,32 @@ const Game = {
     }
     this.t = 0; this.wind = this.baseAt(0); this.base = this.wind; this.windDir = 1; this.warn = 0; this.warnDir = 1;
   },
+  // タイトルからのタップ・結果からの再開：枝の葉が散る演出に入る
+  startIntro() { this.mode = 'intro'; this.introT = 0; this.events.push({ type: 'intro' }); },
   begin() { this.mode = 'play'; this.events.push({ type: 'begin', day: this.day }); },
   baseAt(t) {
     const C = CFG, d = this.dayCfg();
     return Math.max(0, d.baseMean + d.baseAmp * (0.6 * Math.sin(C.baseW1 * t + this.phase1) + 0.4 * Math.sin(C.baseW2 * t + this.phase2)));
   },
   // しがみつけているか（押している＆力尽きていない）
-  gripping() { return this.holding && this.exhaust <= 0 && (this.mode === 'play' || this.mode === 'between'); },
+  gripping() { return this.holding && this.exhaust <= 0 && (this.mode === 'play' || this.mode === 'between' || this.mode === 'intro'); },
 
   step(dt) {
     const C = CFG, d = this.dayCfg();
     if (this.mode === 'win' || this.mode === 'lose') { this.overT += dt; return; }
+    if (this.mode === 'intro') { this.introT += dt; if (this.introT >= C.introLen) this.begin(); return; }
+    if (this.mode === 'loseEnd') {   // 葉は舞い、風は静まり、明かりが消える
+      this.endT += dt;
+      this.wind = Math.max(this.baseAt(this.t), this.windEnd0 * (1 - smooth(this.endT / 2))); this.warn = 0;
+      if (this.endT >= C.loseEndLen) { this.mode = 'lose'; this.overT = 0; this.events.push({ type: 'result' }); }
+      return;
+    }
+    if (this.mode === 'winEnd') {    // 風は穏やかなまま
+      this.endT += dt;
+      this.wind = this.baseAt(this.t + this.endT); this.windDir = 1; this.warn = 0;
+      if (this.endT >= C.winEndLen) { this.mode = 'win'; this.overT = 0; this.events.push({ type: 'result' }); }
+      return;
+    }
     if (this.mode === 'between') {   // 日替わり：風は弱く、握力は回復する（ちぎれ度はたまらない）
       this.breakT += dt;
       this.base = this.baseAt(0); this.wind = this.base; this.windDir = 1; this.warn = 0;
@@ -120,6 +136,10 @@ const Game = {
     this.tear = clamp(this.tear, 0, 1);
     this.stats.maxTear = Math.max(this.stats.maxTear, this.tear);
     if (this.tear >= 1) { this.finish('lose'); return; }
+    for (const gu of this.gusts) {   // 突風が過ぎた（しのいだ）
+      const e = gu.t0 + gu.ramp + gu.hold + gu.decay;
+      if (t - dt < e && t >= e) this.events.push({ type: 'gustEnd' });
+    }
     if (t >= C.dayLen) this.endDay();
   },
   // 1日を耐えた：最後の日なら退院、そうでなければ日替わり
@@ -136,7 +156,7 @@ const Game = {
     this.events.push({ type: 'day', day: this.day });
   },
   finish(kind) {
-    this.mode = kind; this.overT = 0; this.tries++;
+    this.mode = kind === 'lose' ? 'loseEnd' : 'winEnd'; this.endT = 0; this.overT = 0; this.tries++; this.windEnd0 = this.wind;
     this.result = { kind, day: this.day, weather: this.dayCfg().name, t: this.t, grip: this.grip, tear: this.tear, seed: this.seed };
     this.events.push({ type: kind });
   },
@@ -144,12 +164,14 @@ const Game = {
   // ---- 入力 ----
   canRetry() { return (this.mode === 'win' || this.mode === 'lose') && this.overT >= CFG.retryWait; },
   onDown() {
-    if (this.mode === 'ready') { this.begin(); this.holding = true; this.events.push({ type: 'press', ok: true }); return 'start'; }
+    if (this.mode === 'ready') { this.startIntro(); this.holding = true; this.events.push({ type: 'press', ok: true }); return 'start'; }
     if (this.mode === 'win' || this.mode === 'lose') {
       if (!this.canRetry()) return 'wait';
-      this.reset(this.seed + 1);   // タイトルへ戻る（始める日は ?day= のまま）
-      return 'title';
+      this.reset(this.seed + 1);   // 結果からは、タイトルへ戻らず開始の演出から（始める日は ?day= のまま）
+      this.startIntro(); this.holding = true; this.events.push({ type: 'press', ok: true });
+      return 'restart';
     }
+    if (this.mode === 'winEnd' || this.mode === 'loseEnd') return 'wait';
     if (this.holding) return 'none';
     this.holding = true;
     this.events.push({ type: 'press', ok: this.exhaust <= 0 });   // 力尽き中も反応は返す（ぷるぷる）が、力は入らない

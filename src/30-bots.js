@@ -27,7 +27,7 @@ function runBot(bot, seed, day, single) {
   Game.reset(seed, day || 0);
   const st = {}, d0 = Game.day;
   let n = 0, ok = false;
-  while (Game.mode !== 'win' && Game.mode !== 'lose' && n++ < 120 * 12 * 8) {
+  while (Game.mode !== 'win' && Game.mode !== 'lose' && n++ < 120 * 200) {
     bot(Game, st); Game.step(CFG.h);
     if (single && Game.day !== d0) { ok = true; break; }
   }

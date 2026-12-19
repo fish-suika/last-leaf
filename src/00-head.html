@@ -21,32 +21,28 @@ body{display:flex;align-items:safe center;justify-content:safe center}
   width:min(100vw,calc(100dvh*9/16));aspect-ratio:9/16;pointer-events:none}
 #stage>*{pointer-events:none}
 
-/* タイトル（静かに。葉の下に小さく） */
-#ready{position:absolute;left:0;right:0;top:104cqw;text-align:center;transition:opacity .5s}
-#ready.hide{opacity:0}
-#ready .t1{font-size:9cqw;font-weight:bold;letter-spacing:1.2cqw;color:#4a4036;white-space:nowrap}
-#ready .t2{margin-top:3cqw;font-size:4.2cqw;color:#6b5f52;white-space:nowrap;animation:soft 2.4s ease-in-out infinite}
-@keyframes soft{50%{opacity:.35}}
-
-/* 日替わりの表示（静かに出て、日が始まると薄れる） */
-#day{position:absolute;left:0;right:0;top:104cqw;text-align:center;opacity:0}
-#day .big{display:block;font-size:9cqw;font-weight:bold;letter-spacing:1cqw;color:#4a4036;white-space:nowrap}
-#day .sub{display:block;margin-top:2.4cqw;font-size:4.6cqw;color:#6b5f52;white-space:nowrap}
-
-/* 結果（静かに出る） */
-#res{position:absolute;left:0;right:0;top:104cqw;text-align:center;opacity:0;transition:opacity .9s}
-#res.on{opacity:1}
-#res .big{display:block;font-size:9cqw;font-weight:bold;letter-spacing:1cqw;color:#4a4036;white-space:nowrap}
-#res .mid{display:block;margin-top:3cqw;font-size:5cqw;color:#5a4e41;white-space:nowrap}
-#res .sub{display:block;margin-top:3cqw;font-size:4.2cqw;color:#6b5f52;white-space:nowrap}
-#res.on .sub{animation:soft 2.4s ease-in-out infinite}
+/* 文字は、空のすき間（葉の下・病院の屋根の上）と、地面のところに置く。夜の空では明るい色にする */
+#stage{--tx:#4a4036}
+#stage.dk{--tx:#f0ebe0}
+#stage>div{position:absolute;left:0;right:0;text-align:center;white-space:nowrap;opacity:0;transition:opacity .6s}
+#stage>div.on{opacity:1}
+#stage .sky{top:73cqw;font-size:8cqw;font-weight:bold;letter-spacing:1cqw;color:var(--tx)}
+#stage .gr{color:#f2ede2;text-shadow:0 .2cqw 1cqw rgba(30,25,20,.45)}
+#stage .mid{top:155cqw;font-size:4.8cqw;letter-spacing:.3cqw}
+#stage .sub{top:164.5cqw;font-size:3.8cqw}
+#stage .sub.on{animation:soft 2.4s ease-in-out infinite}
+@keyframes soft{50%{opacity:.4}}
+#resBig{transition:opacity .9s}
 </style>
 </head>
 <body>
 <canvas id="cv"></canvas>
 <div id="stage">
-  <div id="ready"><div class="t1">最後の一葉</div><div class="t2">タップではじめる</div></div>
-  <div id="day"><span class="big" id="dayBig"></span><span class="sub" id="daySub"></span></div>
-  <div id="res"><span class="big" id="resBig"></span><span class="mid" id="resMid"></span><span class="sub" id="resSub"></span></div>
+  <div id="readyT" class="sky">最後の一葉</div>
+  <div id="readyS" class="gr sub">タップではじめる</div>
+  <div id="dayT" class="sky"></div>
+  <div id="resBig" class="sky"></div>
+  <div id="resMid" class="gr mid"></div>
+  <div id="resSub" class="gr sub"></div>
 </div>
 <script>

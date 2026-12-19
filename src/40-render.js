@@ -30,6 +30,7 @@ const V = {
   parts: [],        // 舞う落ち葉
   streaks: [],      // 突風の筋
   rain: [], snow: [],
+  smile: 0, mood: 0, health: 0, posture: 0, light: 1,   // 患者（微笑み・表情・顔色・体の起こし方）と病室の明かり
   sky: null, dark: 0, rainAmt: 0, snowAmt: 0,   // 天気に合わせてなめらかに変わる
   lastWindParts: 0, rainAcc: 0, snowAcc: 0,
 };
@@ -44,6 +45,17 @@ function updateVis(dt) {
   const k = Math.min(1, C.skyLerp * dt);
   V.sky = V.sky.map((c, i) => mixc(c, d.sky[i], k));
   V.dark = lerp(V.dark, d.dark, k); V.rainAmt = lerp(V.rainAmt, d.rain, k); V.snowAmt = lerp(V.snowAmt, d.snow, k);
+
+  // 患者：葉を見つめている。ちぎれ度が高いと不安、突風をしのぐと微笑む。日が進むと顔色がよく、体を起こす
+  const playing = g.mode === 'play' || g.mode === 'between';
+  const moodT = g.mode === 'loseEnd' || g.mode === 'lose' ? -0.9 : (playing ? V.smile * 0.9 - 1.2 * g.tear - 0.3 * g.warn : (g.mode === 'winEnd' || g.mode === 'win' ? 0.8 : 0));
+  V.smile = Math.max(0, V.smile - dt / C.smileHold);
+  V.mood += (moodT - V.mood) * Math.min(1, 6 * dt);
+  V.health += (C.dayHealth[g.day] - V.health) * Math.min(1, 0.8 * dt);
+  V.posture += (C.dayPosture[g.day] - V.posture) * Math.min(1, 0.8 * dt);
+  if (g.mode === 'loseEnd') V.light = 1 - smooth((g.endT - C.loseFly) / C.loseLightFade);
+  else if (g.mode === 'lose') V.light = 0;
+  else V.light += (1 - V.light) * Math.min(1, 4 * dt);
 
   const target = g.gripping() ? 1 : 0;
   V.press += (target - V.press) * Math.min(1, (target > V.press ? C.pressAttack : C.pressRelease) * dt);
@@ -91,7 +103,9 @@ function updateVis(dt) {
     f.x += f.vx * dt; f.y += f.vy * dt; f.rot += f.vr * dt;
   }
 }
-function windView() { return Game.mode === 'ready' ? Game.baseAt(V.vt) : Game.wind; }
+// 開始の演出のあいだは、枝の葉を散らす風（見た目だけ）
+function introWind() { const u = Game.introT, L = CFG.introLen; return 0.62 * smooth(u / 0.4) * (1 - smooth((u - (L - 0.5)) / 0.5)); }
+function windView() { return Game.mode === 'ready' ? Game.baseAt(V.vt) : (Game.mode === 'intro' ? introWind() : Game.wind); }
 
 // 葉の見かけの位置と角度（描画・飛ばされる始点で共通）
 function leafPose() {
@@ -113,10 +127,15 @@ function render() {
   drawBackground(w);
   setWorld();
   drawFarTrees(w);
+  drawHospital();
   drawDark();
+  drawWindow();
   drawStreaks();
   drawBranch();
-  if (g.mode !== 'lose' || !V.fly) drawLeafAtBranch();
+  drawExtraLeaves();
+  const ph = winPhase(), W3 = CFG.win;
+  if (!V.fly && !(ph >= W3.drift)) drawLeafAtBranch(ph >= W3.detach ? (ph - W3.detach) / (W3.drift - W3.detach) : 0);
+  drawEndingScene();
   if (V.fly) drawFlyingLeaf();
   drawParts();
   drawWeather();
