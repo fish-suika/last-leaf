@@ -27,7 +27,7 @@ function gustWarn(g, t) {
   const a = g.t0 - g.lead;
   if (t < a) return 0;
   if (t < g.t0 + g.ramp + g.hold) return clamp((t - a) / (g.lead * 0.6), 0, 1);
-  return clamp(1 - (t - g.t0 - g.ramp - g.hold) / (g.decay + 0.6), 0, 1);
+  return clamp(1 - (t - g.t0 - g.ramp - g.hold) / 0.3, 0, 1);   // 最大を過ぎたら、予告もすぐ消える（離していい合図）
 }
 
 const Game = {
@@ -35,7 +35,7 @@ const Game = {
   mode: 'ready',
   seed: CFG.seed, day: 0, startDay: 0,   // day は 0 始まり（0 = 1日目）。startDay は ?day=N のデバッグ用
   t: 0, grip: 1, tear: 0, exhaust: 0, breakT: 0, introT: 0, endT: 0, windEnd0: 0,   // t は「その日の」経過時間
-  holding: false, wind: 0, windDir: 1, warn: 0, warnDir: 1, base: 0, gusts: [], phase1: 0, phase2: 0,
+  holding: false, wind: 0, windDir: 1, decaying: false, gusting: false, warn: 0, warnDir: 1, base: 0, gusts: [], phase1: 0, phase2: 0,
   overT: 0,        // 結果が出てからの時間
   tries: 0, events: [], result: null, stats: null,
 
@@ -97,7 +97,7 @@ const Game = {
     }
     if (this.mode === 'between') {   // 日替わり：風は弱く、握力は回復する（ちぎれ度はたまらない）
       this.breakT += dt;
-      this.base = this.baseAt(0); this.wind = this.base; this.windDir = 1; this.warn = 0;
+      this.base = this.baseAt(0); this.wind = this.base; this.windDir = 1; this.warn = 0; this.decaying = false; this.gusting = false;
       this.grip = Math.min(1, this.grip + C.gripRecover * dt);
       if (this.breakT >= C.dayBreak) { this.mode = 'play'; this.breakT = 0; }
       return;
@@ -106,14 +106,15 @@ const Game = {
     this.t += dt;
     const t = this.t;
     // 風
-    let gmax = 0, gdir = 1, wmax = 0, wdir = 1;
+    let gmax = 0, gdir = 1, wmax = 0, wdir = 1, gdec = false;
     for (const gu of this.gusts) {
       const e = gustEnv(gu, t), ww = gustWarn(gu, t);
-      if (e > gmax) { gmax = e; gdir = gu.dir; }
+      if (e > gmax) { gmax = e; gdir = gu.dir; gdec = t - gu.t0 > gu.ramp + gu.hold; }
       if (ww > wmax) { wmax = ww; wdir = gu.dir; }
     }
     this.base = this.baseAt(t);
-    if (gmax > this.base) { this.wind = gmax; this.windDir = gdir; } else { this.wind = this.base; this.windDir = 1; }
+    if (gmax > this.base) { this.wind = gmax; this.windDir = gdir; this.decaying = gdec; } else { this.wind = this.base; this.windDir = 1; this.decaying = false; }
+    this.gusting = this.wind > C.tearThreshold && !this.decaying;   // 見た目の「風が吹いている」と、ちぎれ度の判定は同じ（収まりはじめたら、もうたまらない）
     this.warn = wmax; this.warnDir = wdir;
     // 握力
     if (this.exhaust > 0) {
@@ -128,7 +129,7 @@ const Game = {
       this.grip = Math.min(1, this.grip + C.gripRecover * d.recoverMul * dt);
     }
     // ちぎれ度
-    if (this.wind > C.tearThreshold) {
+    if (this.gusting) {
       if (!this.gripping()) this.tear += (this.wind - C.tearThreshold) / (1 - C.tearThreshold) * C.tearRate * dt;
     } else {
       this.tear -= C.tearRecover * dt;

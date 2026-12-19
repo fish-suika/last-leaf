@@ -79,10 +79,13 @@ function updateVis(dt) {
   }
   V.parts = V.parts.filter(p => p.x < 114 && p.x > -14 && p.y < 190);
   // 突風の筋
-  if (w > C.tearThreshold && Math.random() < 0.5) {
-    const sd = g.windDir;
-    V.streaks.push({ x: sd > 0 ? -10 : 110, dir: sd, y: 6 + Math.random() * 160, l: 14 + Math.random() * 18, v: 150 + Math.random() * 90, a: 0.25 * (w - C.tearThreshold) / (1 - C.tearThreshold) + 0.08 });
+  // 予告のあいだは、これから来る向きの筋が、画面の端から葉の高さへ向かってくる。突風のあいだは濃く。収まりはじめたら新しい筋は出ない（＝離していい）
+  const warnS = g.warn > 0.15 && !g.decaying;
+  if ((g.gusting || warnS) && Math.random() < (g.gusting ? 0.7 : 0.45 * g.warn)) {
+    const sd = g.gusting ? g.windDir : g.warnDir;
+    V.streaks.push({ x: sd > 0 ? -10 : 110, dir: sd, y: 28 + Math.random() * 52, l: 16 + Math.random() * 20, v: 170 + Math.random() * 90, a: g.gusting ? 0.4 + 0.2 * Math.random() : 0.14 + 0.2 * g.warn });
   }
+  if (g.gusting && Math.random() < 0.25) V.streaks.push({ x: g.windDir > 0 ? -10 : 110, dir: g.windDir, y: 6 + Math.random() * 160, l: 14 + Math.random() * 18, v: 150 + Math.random() * 90, a: 0.2 });
   for (const s of V.streaks) s.x += s.dir * s.v * dt;
   V.streaks = V.streaks.filter(s => s.x < 125 && s.x > -25);
   // 雨
@@ -139,5 +142,6 @@ function render() {
   if (V.fly) drawFlyingLeaf();
   drawParts();
   drawWeather();
-  drawGauges();
+  drawLeafRings();
+  drawHud();
 }

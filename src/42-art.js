@@ -72,7 +72,7 @@ function leafPath(L, Wd) {
 }
 function paintLeaf(opts) {
   const L = 36, Wd = 26;
-  const body = mixc(mixc('#c5782f', '#a79882', opts.pale), '#7d4521', opts.tear * 0.55);
+  const body = mixc(mixc('#c5782f', '#a79882', opts.pale), '#8e2c1c', opts.tear * 0.75);   // ちぎれ度が高いほど赤茶に
   cx.save();
   cx.lineJoin = 'round'; cx.lineCap = 'round';
   // 葉柄
@@ -89,9 +89,13 @@ function paintLeaf(opts) {
     cx.beginPath(); cx.moveTo(0, y); cx.lineTo(Wd * 0.34 * k, y + 4.5); cx.moveTo(0, y); cx.lineTo(-Wd * 0.34 * k, y + 4.5); cx.stroke();
   }
   // かすかな傷み（ちぎれ度）
+  // 茎のひび（ちぎれ度に応じて伸びる）
   if (opts.tear > 0.05) {
-    cx.fillStyle = 'rgba(60,35,20,' + (0.45 * opts.tear) + ')';
-    cx.beginPath(); cx.moveTo(-1.4, 0); cx.lineTo(1.4, 0); cx.lineTo(0, 1.5 + 4.5 * opts.tear); cx.closePath(); cx.fill();
+    const k = opts.tear;
+    cx.fillStyle = 'rgba(40,18,10,' + (0.55 + 0.4 * k) + ')';
+    cx.beginPath(); cx.moveTo(-1.8, 0); cx.lineTo(1.8, 0); cx.lineTo(0, 2 + 7 * k); cx.closePath(); cx.fill();
+    cx.strokeStyle = 'rgba(40,18,10,' + (0.5 + 0.4 * k) + ')'; cx.lineWidth = 0.55;
+    cx.beginPath(); cx.moveTo(-1.8, 0.2); cx.lineTo(-3 - 2 * k, 2.2 + 4 * k); cx.lineTo(-2 - 2 * k, 4 + 6 * k); cx.moveTo(1.8, 0.2); cx.lineTo(3 + 2 * k, 2 + 4 * k); cx.stroke();
   }
   cx.restore();
 }
@@ -102,7 +106,7 @@ function drawLeafAtBranch(detach) {
   cx.rotate(p.ang + dt * 0.4 + Math.sin(V.vt * 31) * 0.025 * dt);
   cx.scale(p.sx, p.sy);
   const exhausted = g.exhaust > 0 ? 1 : 0;
-  paintLeaf({ pale: exhausted * 0.45, tear: Math.max(g.tear, dt * 0.6) });
+  paintLeaf({ pale: exhausted * 0.6, tear: Math.max(g.tear, dt * 0.6) });
   cx.restore();
 }
 // 飛ばされた葉（始点は付け根）
@@ -138,27 +142,51 @@ function drawStreaks() {
   cx.restore();
 }
 
-// 握力・ちぎれ度（小さく控えめに）
-function drawGauges() {
-  if (Game.mode !== 'play' && Game.mode !== 'between' && Game.mode !== 'intro') return;   // 結果・タイトルでは出さない（文字の場所）
-  const g = Game, y = 168, bw = 30, bh = 1.7;
-  cx.save();
-  cx.font = '3.3px ' + FONT; cx.textBaseline = 'alphabetic';
-  const bar = (x, label, v, col, alpha) => {
-    cx.globalAlpha = alpha;
-    cx.fillStyle = '#f2ede2'; cx.textAlign = 'left'; cx.fillText(label, x, y - 2);   // 地面（暗い帯）の上なので明るい色
-    cx.fillStyle = 'rgba(255,255,255,0.2)'; rr(cx, x, y, bw, bh, bh / 2); cx.fill();
-    if (v > 0.01) { cx.fillStyle = col; rr(cx, x, y, Math.max(bh, bw * v), bh, bh / 2); cx.fill(); }
-  };
-  const flick = g.exhaust > 0 ? 0.55 + 0.25 * Math.sin(V.vt * 14) : 0.8;
-  bar(8, '握力', g.grip, g.exhaust > 0 ? '#a39382' : '#6f8f5a', flick);
-  bar(62, 'ちぎれ', g.tear, '#a8452e', 0.8);
-  // 1日の進み（上に細い線）
+// 握力のリング（葉のまわり）と、ちぎれ度の小さな弧（内側）。見る所を葉に集める。仮の絵
+function drawLeafRings() {
+  const g = Game;
+  if (g.mode !== 'play' && g.mode !== 'between' && g.mode !== 'intro') return;
+  const ang = -(0.05 + V.sw * (1 - 0.72 * V.press) * 0.95);
+  const cxw = PIVOT.x - Math.sin(ang) * 17, cyw = PIVOT.y + Math.cos(ang) * 17, R = 24;
+  const T0 = -Math.PI / 2;
+  const full = g.grip > 0.995 && !g.holding && g.exhaust <= 0;
+  cx.save(); cx.lineCap = 'round';
+  // 握力
+  cx.lineWidth = 1.3;
+  cx.strokeStyle = 'rgba(40,30,20,' + (full ? 0.08 : 0.18) + ')';
+  cx.beginPath(); cx.arc(cxw, cyw, R, 0, 6.283); cx.stroke();
+  if (g.grip > 0.01) {
+    const ex = g.exhaust > 0;
+    cx.globalAlpha = full ? 0.3 : (ex ? 0.55 + 0.25 * Math.sin(V.vt * 14) : 0.95);
+    cx.strokeStyle = ex ? '#8d8176' : '#4f8a3c';
+    if (ex) cx.setLineDash([1.4, 1.8]);
+    cx.beginPath(); cx.arc(cxw, cyw, R, T0, T0 + 6.283 * g.grip); cx.stroke();
+    cx.setLineDash([]);
+  }
+  // ちぎれ度（弧が伸びるほど危ない）
+  if (g.tear > 0.03) {
+    cx.globalAlpha = 0.9; cx.lineWidth = 0.9; cx.strokeStyle = '#b13a22';
+    cx.beginPath(); cx.arc(cxw, cyw, R - 2.4, T0, T0 + 6.283 * g.tear); cx.stroke();
+  }
+  cx.restore();
+}
+
+// 画面上部：いま何日目・どんな天気か、7つの印（過ぎた日は塗る）
+function drawHud() {
+  const g = Game, m = g.mode;
+  if (m === 'ready' || m === 'win' || m === 'lose') return;
   const ink = V.dark > 0.25 ? '240,235,224' : '74,64,54';
-  cx.globalAlpha = 0.5; cx.fillStyle = 'rgb(' + ink + ')'; cx.textAlign = 'left';
-  cx.font = '3.6px ' + FONT; cx.fillText((g.day + 1) + '日目', 8, 8.5);
-  cx.fillStyle = 'rgba(' + ink + ',0.25)'; cx.fillRect(8, 11, 84, 0.6);
-  cx.fillStyle = 'rgba(' + ink + ',0.7)'; cx.fillRect(8, 11, 84 * clamp(g.t / CFG.dayLen, 0, 1), 0.6);
+  cx.save(); cx.textAlign = 'right'; cx.textBaseline = 'alphabetic';
+  cx.fillStyle = 'rgb(' + ink + ')'; cx.font = 'bold 4.8px ' + FONT;
+  cx.fillText((g.day + 1) + '日目　' + g.dayCfg().name, 93, 9.5);
+  const n = CFG.dayCount, sp = 4, x0 = 93 - (n - 1) * sp - 1.4;
+  for (let i = 0; i < n; i++) {
+    const x = x0 + i * sp, y = 14.6;
+    cx.beginPath(); cx.arc(x, y, i === g.day ? 1.5 : 1.05, 0, 6.283);
+    if (i < g.day) { cx.fillStyle = 'rgba(' + ink + ',0.8)'; cx.fill(); }
+    else if (i === g.day) { cx.fillStyle = '#c5782f'; cx.fill(); cx.strokeStyle = 'rgba(' + ink + ',0.9)'; cx.lineWidth = 0.45; cx.stroke(); }
+    else { cx.strokeStyle = 'rgba(' + ink + ',0.55)'; cx.lineWidth = 0.4; cx.stroke(); }
+  }
   cx.restore();
 }
 function rr(c, x, y, w, h, r) {
